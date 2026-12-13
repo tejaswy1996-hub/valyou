@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Valyou</title>
+<meta name="claude:search" content="A phone app for the checkout moment in India: type an amount or share a checkout link or screenshot and it picks the best card or UPI app to pay with, with the reason in rupees. Also tracks promised cashback, checks the real cost of no-cost EMI, and shows tips for the cards you hold. Card rewards optimiser, payment picker.">
+<meta name="theme-color" content="#1a0f1f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#1a0f1f;--bg2:#241729;--bg3:#2f2035;--ln:#3d2b45;--ink:#fbf3f7;--mut:#b7a5c2;--rose:#ff8fa3;--acc:#ff4f6d;--mint:#5ee3b3;--amber:#ffc46b;--r:18px}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:2px solid var(--rose);outline-offset:2px}
+#app{max-width:480px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;padding-bottom:calc(68px + env(safe-area-inset-bottom))}
+.scr{display:none;flex:1;flex-direction:column;padding:14px 16px 16px}
+.scr.on{display:flex}
+h1{font:600 26px/1.1 'Inter Tight',sans-serif;margin:4px 0 12px}
+h2{font:600 18px/1.2 'Inter Tight',sans-serif;margin:18px 0 8px}
+.mut{color:var(--mut)}.sm{font-size:13px}
+.row{display:flex;gap:8px;align-items:center}
+.sp{flex:1}
+.card{background:var(--bg2);border-radius:var(--r);padding:14px;margin-bottom:10px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 18px;border-radius:99px;background:var(--ink);color:var(--bg);font-weight:600}
+.btn.ghost{background:var(--bg3);color:var(--ink)}
+.btn.rose{background:var(--acc);color:#fff}
+.btn.full{width:100%}
+.btn:disabled{opacity:.4}
+.icon{width:44px;height:44px;border-radius:14px;background:var(--bg2);display:grid;place-items:center;font-size:19px}
+input[type=text],input[type=number],input[type=date],input[type=url],input[type=search],select{width:100%;min-height:44px;font-size:16px;background:var(--bg3);border:1px solid var(--ln);border-radius:12px;padding:0 12px}
+label.f{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+.chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px 0 6px;margin:0 -16px;padding-inline:16px}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;min-height:36px;padding:0 13px;border-radius:99px;background:var(--bg2);border:1px solid var(--ln);font-size:14px;white-space:nowrap}
+.chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+.wrapchips{display:flex;flex-wrap:wrap;gap:6px}
+/* Ask */
+#top{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.logo{font:700 22px 'Inter Tight';letter-spacing:-.02em}.logo b{color:var(--rose)}
+#amt{font:300 clamp(44px,14vw,60px)/1 'Inter Tight';letter-spacing:-.03em;margin:10px 0 2px;display:flex;align-items:baseline;gap:6px;min-height:62px}
+#amt .rs{font-size:.55em;color:var(--mut)}
+#amt .cur{width:2px;height:.8em;background:var(--rose);animation:bl 1s steps(2) infinite;align-self:center}
+@keyframes bl{50%{opacity:0}}
+#ctx{min-height:22px;font-size:14px;color:var(--mut);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+#ctx .tagx{background:var(--bg3);padding:2px 4px 2px 10px;border-radius:99px;color:var(--ink);display:inline-flex;align-items:center;gap:2px}
+#ctx .tagx button{width:26px;height:26px;color:var(--mut)}
+#pick{margin-top:8px}
+.pk{background:linear-gradient(135deg,#ff4f6d,#c2367f);border-radius:22px;padding:16px;color:#fff;position:relative}
+.pk .use{font-size:13px;opacity:.85}
+.pk .nm{font:600 26px/1.1 'Inter Tight';margin:2px 0 2px}
+.pk .how{font-size:14px;opacity:.92}
+.pk .earn{position:absolute;right:16px;top:14px;text-align:right}
+.pk .earn b{display:block;font:700 28px/1 'Inter Tight'}
+.pk .earn span{font-size:12px;opacity:.85}
+.pk .why{margin-top:10px;font-size:14px;background:rgba(0,0,0,.18);border-radius:12px;padding:8px 10px}
+.pk .acts{display:flex;gap:8px;margin-top:12px}
+.pk .acts .btn{background:#fff;color:#a0204a;flex:1;white-space:nowrap;text-decoration:none;padding:0 14px}
+.pk .acts .btn.ghost{background:rgba(255,255,255,.18);color:#fff;flex:none}
+.ru{display:flex;align-items:center;gap:10px;background:var(--bg2);border-radius:14px;padding:10px 12px;margin-top:8px;font-size:14px}
+.ru b{font-weight:600}
+.conf{display:inline-block;font-size:11px;padding:1px 7px;border-radius:99px;background:rgba(0,0,0,.22);margin-left:4px;vertical-align:2px}
+.warn{color:var(--amber);font-size:13px;margin-top:6px}
+.hint{color:var(--mut);text-align:center;padding:26px 10px;font-size:15px}
+.emi-nudge{display:block;width:100%;text-align:left;margin-top:8px;background:var(--bg2);border:1px dashed var(--amber);color:var(--amber);border-radius:14px;padding:10px 12px;font-size:14px}
+#pad{position:sticky;bottom:calc(68px + env(safe-area-inset-bottom));background:var(--bg);padding-top:8px;margin-top:auto;display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#pad button{height:48px;border-radius:14px;background:var(--bg2);font:500 22px 'Inter Tight'}
+#pad button:active{background:var(--bg3)}
+/* sheet */
+.sheet{position:fixed;inset:0;background:rgba(10,4,14,.6);display:none;z-index:20;align-items:flex-end;justify-content:center}
+.sheet.on{display:flex}
+.sheet .in{background:var(--bg);width:100%;max-width:480px;max-height:88vh;overflow:auto;border-radius:24px 24px 0 0;padding:10px 16px calc(20px + env(safe-area-inset-bottom))}
+.grab{width:44px;height:5px;border-radius:9px;background:var(--ln);margin:2px auto 10px}
+.opt{display:flex;gap:10px;align-items:flex-start;padding:11px 0;border-bottom:1px solid var(--ln)}
+.opt .v{font:600 17px 'Inter Tight';white-space:nowrap}
+.opt .v.neg{color:var(--acc)}
+.opt .v.pos{color:var(--mint)}
+.opt .l{font-weight:600}
+/* tabs */
+nav{position:fixed;left:0;right:0;bottom:0;background:rgba(26,15,31,.96);backdrop-filter:blur(10px);border-top:1px solid var(--ln);z-index:10;padding-bottom:env(safe-area-inset-bottom)}
+nav .in{max-width:480px;margin:auto;display:grid;grid-template-columns:repeat(5,1fr)}
+nav button{height:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;color:var(--mut);position:relative}
+nav button svg{width:22px;height:22px}
+nav button.on{color:var(--ink)}
+nav button.on svg{color:var(--rose)}
+.dot{position:absolute;top:9px;left:calc(50% + 6px);background:var(--acc);color:#fff;font-size:10px;min-width:16px;height:16px;border-radius:9px;display:grid;place-items:center;padding:0 4px}
+/* pending */
+.big{font:300 40px/1 'Inter Tight';letter-spacing:-.02em}
+.pd{background:var(--bg2);border-radius:16px;padding:12px 14px;margin-bottom:8px}
+.pd.od{border:1px solid var(--acc)}
+.bar{height:6px;background:var(--bg3);border-radius:9px;margin:8px 0 4px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--mint);border-radius:9px}
+.pd.od .bar i{background:var(--acc)}
+.red{color:var(--acc);font-weight:600}
+/* wallet */
+.wc{background:var(--bg2);border-radius:16px;padding:12px 14px;margin-bottom:8px}
+.wc .t{font-weight:600}
+.cardpick{display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid var(--ln);width:100%;text-align:left;min-height:52px}
+.tick{width:24px;height:24px;border-radius:8px;border:2px solid var(--ln);flex:none;display:grid;place-items:center;font-size:14px}
+.cardpick.on .tick{background:var(--rose);border-color:var(--rose);color:var(--bg)}
+.apps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.app{min-height:64px;border-radius:14px;background:var(--bg2);border:1px solid var(--ln);font-weight:600;font-size:14px}
+.app.on{background:var(--ink);color:var(--bg)}
+/* EMI */
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 10px}
+.verdict{border-radius:20px;padding:16px;margin:14px 0 10px;background:var(--bg2)}
+.verdict.bad{background:linear-gradient(135deg,#5b1a33,#3a1730)}
+.verdict.good{background:linear-gradient(135deg,#114b3c,#1d2f33)}
+.verdict b.n{font:600 30px/1.1 'Inter Tight';display:block;margin:2px 0 6px}
+.ln{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--ln);font-size:15px}
+.ln span:last-child{font-variant-numeric:tabular-nums;white-space:nowrap}
+.ln.tot{font-weight:600;border-bottom:0}
+/* treasures */
+.tr{background:var(--bg2);border-radius:20px;padding:16px;margin-bottom:10px;border-left:4px solid var(--rose)}
+.tr h3{font:600 18px/1.2 'Inter Tight';margin:0 0 6px}
+.tr .k{font-size:12px;color:var(--rose);margin-bottom:4px}
+#toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:14px;font-size:14px;font-weight:500;opacity:0;pointer-events:none;transition:.25s;max-width:92vw;z-index:30}
+#toast.on{opacity:1;transform:translateX(-50%)}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid var(--mut);border-top-color:transparent;border-radius:50%;animation:sp 1s linear infinite;vertical-align:-2px}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+details summary{cursor:pointer;min-height:40px;display:flex;align-items:center;color:var(--mut);font-size:14px}
+.setup-step{display:none}.setup-step.on{display:block}
+</style></head><body>
+<div id="app">
+  <div id="boot" class="hint" style="padding-top:40vh">Loading Valyou…</div>
+
+  <!-- ASK -->
+  <section class="scr" id="s-ask">
+    <div id="top"><div class="logo">Val<b>you</b></div><div class="sp"></div>
+      <button class="icon" id="b-inst" hidden aria-label="Install Valyou" title="Install" style="width:auto;padding:0 12px;font-size:14px;font-weight:600;color:var(--rose)">Install</button>
+      <button class="icon" id="b-link" aria-label="Paste a checkout link" title="Paste link">🔗</button>
+      <label class="icon" aria-label="Read a checkout screenshot" title="Screenshot" style="cursor:pointer">📷<input type="file" id="shot" accept="image/*" hidden></label>
+    </div>
+    <div id="amt" aria-live="polite"></div>
+    <div id="ctx"></div>
+    <div class="chips" id="where" role="listbox" aria-label="Where are you paying"></div>
+    <div id="pick"></div>
+    <div id="pad"></div>
+  </section>
+
+  <!-- PENDING -->
+  <section class="scr" id="s-pend">
+    <h1>Pending cashback</h1>
+    <div id="pend"></div>
+  </section>
+
+  <!-- EMI -->
+  <section class="scr" id="s-emi">
+    <h1>Is this no-cost EMI really free?</h1>
+    <div class="mut sm">Enter what the store or bank says. Valyou adds GST on interest, the processing fee and any cashback.</div>
+    <div class="grid2">
+      <div><label class="f" for="e-amt">Amount on EMI (₹)</label><input type="number" inputmode="decimal" id="e-amt" placeholder="41240"></div>
+      <div><label class="f" for="e-n">Months</label><select id="e-n"><option>3</option><option selected>6</option><option>9</option><option>12</option><option>18</option><option>24</option></select></div>
+      <div><label class="f" for="e-rate">Interest % a year</label><input type="number" inputmode="decimal" id="e-rate" value="16"></div>
+      <div><label class="f" for="e-bank">Bank's fee</label><select id="e-bank">
+        <option value="federal">Federal: 1%, min ₹99</option><option value="icici">ICICI: 2.99%, max ₹299</option><option value="hdfc" selected>HDFC: flat ₹299</option><option value="sbi">SBI: flat ₹199</option><option value="none">No fee</option><option value="custom">Other…</option></select></div>
+    </div>
+    <div id="e-customwrap" hidden class="grid2">
+      <div><label class="f" for="e-fpct">Fee %</label><input type="number" inputmode="decimal" id="e-fpct" value="1"></div>
+      <div><label class="f" for="e-fflat">or flat ₹</label><input type="number" inputmode="decimal" id="e-fflat" placeholder="0"></div>
+    </div>
+    <div class="grid2">
+      <div><label class="f" for="e-pb">Cashback to cover interest (₹)</label><input type="number" inputmode="decimal" id="e-pb" placeholder="0"></div>
+      <div><label class="f" for="e-pbt">Cashback comes</label><select id="e-pbt"><option value="later">Later (promise)</option><option value="upfront">Off the loan now</option></select></div>
+    </div>
+    <label class="f" for="e-disc">Bank discount you only get with EMI (₹)</label><input type="number" inputmode="decimal" id="e-disc" placeholder="0">
+    <div id="e-out"></div>
+    <button class="btn ghost" id="e-ex" style="margin-top:6px">Try an example: ₹41,240 TV, 3 months</button>
+  </section>
+
+  <!-- TREASURES -->
+  <section class="scr" id="s-tr">
+    <h1>Hidden treasures</h1>
+    <div class="mut sm" style="margin-bottom:12px">Things your cards can do that most people miss.</div>
+    <div id="tr"></div>
+  </section>
+
+  <!-- WALLET -->
+  <section class="scr" id="s-wal">
+    <h1>Your wallet</h1>
+    <div id="wal"></div>
+  </section>
+
+  <!-- SETUP -->
+  <section class="scr" id="s-setup">
+    <div class="setup-step on" id="st1">
+      <div class="logo" style="margin:6px 0 14px">Val<b>you</b></div>
+      <h1>Which cards do you have?</h1>
+      <div class="mut sm" style="margin-bottom:10px">Tick them. No card numbers, ever.</div>
+      <input type="search" id="q" placeholder="Search 60 cards" aria-label="Search cards">
+      <div class="chips" id="banks" style="margin-top:8px"></div>
+      <div id="clist"></div>
+      <div style="position:sticky;bottom:calc(12px + env(safe-area-inset-bottom));padding-top:10px"><button class="btn full rose" id="st1n">Next</button></div>
+    </div>
+    <div class="setup-step" id="st2">
+      <h1>Two quick details</h1>
+      <div class="mut sm" style="margin-bottom:10px">Which networks you hold matters: only RuPay credit cards work on UPI. The statement date lets Valyou count monthly caps right. Skip if unsure.</div>
+      <div id="det"></div>
+      <button class="btn full rose" id="st2n" style="margin-top:12px">Next</button>
+    </div>
+    <div class="setup-step" id="st3">
+      <h1>Which payment apps?</h1>
+      <div class="mut sm" style="margin-bottom:10px">You can add each app's own cashback offers later in Wallet.</div>
+      <div class="apps" id="appgrid"></div>
+      <label class="row" style="margin-top:14px;min-height:44px"><input type="checkbox" id="bankupi" checked style="width:22px;height:22px"> I can pay by UPI from a bank account</label>
+      <button class="btn full rose" id="st3n" style="margin-top:12px">Done, try a pick</button>
+    </div>
+  </section>
+</div>
+
+<nav aria-label="Main"><div class="in" id="tabs"></div></nav>
+
+<div class="sheet" id="sheet" role="dialog" aria-modal="true"><div class="in" id="sheetin"></div></div>
+<div id="toast" role="status"></div>
+<script src="ve.js"></script>
+<script>
+{
+// ---------------------------------------------------------------- helpers
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const inr=(n,d)=>{const v=Math.abs(n)<100&&d!==0&&Math.round(n)!==n?n.toLocaleString('en-IN',{maximumFractionDigits:d??1}):Math.round(n).toLocaleString('en-IN');return '₹'+v};
+const inr2=n=>'₹'+n.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+const todayStr=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const addDays=(s,n)=>{const d=new Date(s+'T12:00:00');d.setDate(d.getDate()+n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const dayDiff=(a,b)=>Math.round((new Date(b+'T12:00:00')-new Date(a+'T12:00:00'))/864e5);
+const fmtDate=s=>new Date(s+'T12:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short'});
+const uid=()=>Math.random().toString(36).slice(2,10)+Date.now().toString(36);
+let toastT;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),2600)}
+
+// ---------------------------------------------------------------- state
+const APPS=[
+ {id:'gpay',name:'Google Pay',pkg:'com.google.android.apps.nbu.paisa.user'},
+ {id:'phonepe',name:'PhonePe',pkg:'com.phonepe.app'},
+ {id:'pop',name:'POP'},
+ {id:'navi',name:'Navi',pkg:'com.naviapp'},
+ {id:'paytm',name:'Paytm',pkg:'net.one97.paytm'},
+ {id:'cred',name:'CRED',pkg:'com.dreamplug.androidapp'},
+ {id:'amazonpay',name:'Amazon Pay'},
+ {id:'bhim',name:'BHIM',pkg:'in.org.npci.upiapp'},
+ {id:'supermoney',name:'super.money'}];
+const appName=id=>(APPS.find(a=>a.id===id)||{name:id}).name;
+const LS='valyou.v1';
+let S={setupDone:false,cards:[],apps:[],bankUpi:true,appRules:[],usage:{caps:{},spend:{}},recent:[]};
+let P=[]; // pending items
+let CAT=null,byId=new Map();
+try{const raw=localStorage.getItem(LS);if(raw){const o=JSON.parse(raw);S={...S,...o.S};P=o.P||[]}}catch(e){}
+
+let db=null,me=null,saveT=null,saving=false,dirty=false;
+function persist(){
+  try{localStorage.setItem(LS,JSON.stringify({S,P}))}catch(e){}
+  if(!db||!me)return;
+  dirty=true;clearTimeout(saveT);saveT=setTimeout(flush,500);
+}
+async function flush(){
+  if(saving||!dirty)return;saving=true;dirty=false;
+  try{await db.doc('data/users/'+me+'/state').set({json:JSON.stringify(S),at:Date.now()})}catch(e){console.warn('save failed',e)}
+  saving=false;if(dirty)flush();
+}
+async function savePending(item){
+  try{localStorage.setItem(LS,JSON.stringify({S,P}))}catch(e){}
+  if(!db||!me)return;
+  try{await db.doc('data/users/'+me+'/lists/pending/'+item.id).set({json:JSON.stringify(item)})}catch(e){console.warn(e)}
+}
+async function dropPending(id){
+  try{localStorage.setItem(LS,JSON.stringify({S,P}))}catch(e){}
+  if(!db||!me)return;
+  try{await db.doc('data/users/'+me+'/lists/pending/'+id).delete()}catch(e){console.warn(e)}
+}
+async function connect(){
+  if(!window.claude||!claude.use)return;
+  try{
+    const u=await claude.use('user');const d=await claude.use('db');
+    if(!u||!d)return;
+    me=await u.id();if(!me)return;db=d;
+    const snap=await db.doc('data/users/'+me+'/state').get();
+    if(snap.exists){const v=snap.data();if(v&&v.json){S={...S,...JSON.parse(v.json)}}}
+    else if(S.setupDone){dirty=true;flush()} // first sync of a wallet set up on this device
+    const ps=await db.collection('data/users/'+me+'/lists/pending').get();
+    if(ps.docs.length||!ps.metadata?.fromCache){
+      const remote=ps.docs.map(d=>{try{return JSON.parse(d.data().json)}catch(e){return null}}).filter(Boolean);
+      const ids=new Set(remote.map(x=>x.id));
+      const localOnly=P.filter(x=>!ids.has(x.id));
+      P=[...remote,...localOnly];localOnly.forEach(savePending);
+    }
+    try{localStorage.setItem(LS,JSON.stringify({S,P}))}catch(e){}
+    if(!S.setupDone)go('setup');else{renderAll();}
+  }catch(e){console.warn('sync unavailable',e)}
+}
+
+// ---------------------------------------------------------------- engine glue
+const wallet=()=>({bankUpi:S.bankUpi!==false,cards:S.cards.map(c=>({card_id:c.id,networks:c.networks,cycleStartDay:c.cycle||1}))});
+const WHERE=[
+ {id:'online',label:'Online',inp:{channel:'online'}},
+ {id:'qr',label:'Shop QR',inp:{channel:'in_store',accepts:{card:false,upi:true}}},
+ {id:'tap',label:'Card tap',inp:{channel:'in_store',accepts:{card:true,upi:false}}},
+ {id:'amazon',label:'Amazon',inp:{merchant:'Amazon'}},
+ {id:'flipkart',label:'Flipkart',inp:{merchant:'Flipkart'}},
+ {id:'swiggy',label:'Swiggy',inp:{merchant:'Swiggy'}},
+ {id:'zomato',label:'Zomato',inp:{merchant:'Zomato'}},
+ {id:'blinkit',label:'Blinkit',inp:{merchant:'Blinkit'}},
+ {id:'bill',label:'Electricity',inp:{merchant:'Electricity bill'}},
+ {id:'mobile',label:'Mobile / WiFi',inp:{merchant:'Mobile bill'}},
+ {id:'travel',label:'Travel site',inp:{merchant:'MakeMyTrip'}},
+ {id:'scapia',label:'Scapia app',inp:{merchant:'Scapia app'}},
+ {id:'fuel',label:'Fuel',inp:{merchant:'Petrol pump'}},
+ {id:'insurance',label:'Insurance',inp:{merchant:'Insurance premium'}},
+ {id:'rent',label:'Rent',inp:{merchant:'Rent'}},
+ {id:'abroad',label:'Abroad, in shop',inp:{channel:'in_store',international:true}},
+ {id:'p2p',label:'Paying a person',inp:{channel:'p2p'}},
+ {id:'more',label:'More…'}];
+let A={amt:'',where:'online',link:null,merchant:null,src:null};
+
+function matchWhere(rule,txn){
+  const w=(rule.where||'').trim().toLowerCase();if(!w)return true;
+  const name=(txn.merchantName||'').toLowerCase();
+  return w.split(',').map(s=>s.trim()).filter(Boolean).some(x=>name.includes(x)||txn.categories.includes(x)||(x==='qr'&&txn.channel==='in_store'));
+}
+const CONF=['low','medium','high'];
+const minC=(a,b)=>CONF.indexOf(a)<=CONF.indexOf(b)?a:b;
+function ask(input){
+  const res=VE.pickCard(input,wallet(),CAT,S.usage);
+  const amt=res.txn.amountInr,t=todayStr();
+  const extra=[];
+  for(const r of S.appRules){
+    if(r.off||!S.apps.includes(r.app))continue;
+    if(r.until&&r.until<t)continue;
+    if(amt<(+r.min||0))continue;
+    if(!matchWhere(r,res.txn))continue;
+    for(const o of res.options){
+      if(o.rail==='card'||o.upiApp)continue;
+      if(r.rail==='bank'&&o.rail!=='bank_upi')continue;
+      if(r.rail==='credit'&&o.rail!=='rupay_upi')continue;
+      let v=r.kind==='pct'?amt*(+r.value)/100:+r.value;if(+r.max)v=Math.min(v,+r.max);v=Math.round(v*100)/100;
+      if(!(v>0))continue;
+      const an=appName(r.app);
+      extra.push({...o,upiApp:an,appId:r.app,appRule:r,appValue:v,label:(o.rail==='bank_upi'?'Bank UPI':o.label.replace(/ on UPI$/,'')+' on UPI')+' via '+an,
+        rewardInr:o.rewardInr+v,netInr:Math.round((o.netInr+v)*100)/100,netPct:(o.netInr+v)/amt*100,
+        reason:(o.netInr>0?o.reason.replace(/\.$/,'')+'. Plus ':'')+an+' '+(r.label||'offer')+' = '+inr(v)+(+r.later?' (credited later)':'')+'.',
+        confidence:minC(o.confidence,r.conf||'medium')});
+    }
+  }
+  const all=[...res.options,...extra].sort((a,b)=>{const d=b.netInr-a.netInr;if(Math.abs(d)>0.01)return d;if(a.isCredit!==b.isCredit)return a.isCredit?-1:1;return CONF.indexOf(b.confidence)-CONF.indexOf(a.confidence)});
+  const seen=new Set();const best=all.filter(o=>{const k=o.cardId+'|'+o.rail;if(seen.has(k))return false;seen.add(k);return true});
+  const pick=best[0];let runnerUp=null;
+  if(best[1]){const gap=Math.round((pick.netInr-best[1].netInr)*100)/100;const th=Math.max(5,.25*Math.abs(pick.netInr),.005*amt);runnerUp={...best[1],gapInr:gap,close:gap<=th}}
+  return {txn:res.txn,pick,runnerUp,options:best};
+}
+
+// ---------------------------------------------------------------- tabs
+const TABS=[
+ {id:'ask',label:'Ask',svg:'<path d="M12 3v18M5 10l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'},
+ {id:'pend',label:'Pending',svg:'<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7v5l3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'},
+ {id:'emi',label:'EMI check',svg:'<rect x="4" y="3" width="16" height="18" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 8h8M8 12h3M13 12h3M8 16h3M13 16h3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'},
+ {id:'tr',label:'Treasures',svg:'<path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>'},
+ {id:'wal',label:'Wallet',svg:'<rect x="3" y="6" width="18" height="13" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 10h18" stroke="currentColor" stroke-width="2"/>'}];
+let cur='ask';
+function go(id){
+  cur=id;document.querySelectorAll('.scr').forEach(s=>s.classList.toggle('on',s.id==='s-'+id));
+  $('#boot').hidden=true;
+  document.querySelector('nav').hidden=id==='setup';document.getElementById('app').style.paddingBottom=id==='setup'?'0':'';
+  renderTabs();
+  if(id==='pend')renderPend();if(id==='wal')renderWal();if(id==='tr')renderTr();if(id==='ask')renderAsk();if(id==='setup')renderSetup();if(id==='emi')renderEmi();
+  if(location.hash!=='#'+id&&id!=='setup'){try{history.replaceState(null,'','#'+id)}catch(e){}}
+  window.scrollTo(0,0);
+}
+function renderTabs(){
+  const od=P.filter(p=>p.status==='pending'&&p.due<todayStr()).length;
+  $('#tabs').innerHTML=TABS.map(t=>`<button data-tab="${t.id}" class="${cur===t.id?'on':''}" aria-label="${t.label}"><svg viewBox="0 0 24 24">${t.svg}</svg>${t.label}${t.id==='pend'&&od?`<span class="dot">${od}</span>`:''}</button>`).join('');
+}
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b){if(!S.setupDone&&b.dataset.tab!=='ask'&&b.dataset.tab!=='emi'&&b.dataset.tab!=='tr'){go('setup');return}go(b.dataset.tab)}});
+
+// ---------------------------------------------------------------- ASK
+const PADKEYS=['1','2','3','4','5','6','7','8','9','00','0','⌫'];
+$('#pad').innerHTML=PADKEYS.map(k=>`<button data-k="${k}" aria-label="${k==='⌫'?'Delete':k}">${k}</button>`).join('');
+function press(k){
+  if(k==='⌫')A.amt=A.amt.slice(0,-1);
+  else if(k==='C')A.amt='';
+  else{if(A.amt.length>=8)return;if(A.amt===''&&(k==='0'||k==='00'))return;A.amt+=k}
+  renderAsk();
+}
+$('#pad').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b)press(b.dataset.k)});
+document.addEventListener('keydown',e=>{
+  if(cur!=='ask'||$('#sheet').classList.contains('on')||/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName||''))return;
+  if(/^[0-9]$/.test(e.key))press(e.key);else if(e.key==='Backspace')press('⌫');else if(e.key==='Escape')press('C');
+});
+$('#where').addEventListener('click',e=>{const b=e.target.closest('[data-w]');if(!b)return;
+  if(b.dataset.w==='more'){openMerchants();return}
+  A.where=b.dataset.w;A.link=null;A.merchant=null;renderAsk()});
+$('#ctx').addEventListener('click',e=>{if(e.target.closest('[data-x]')){A.link=null;A.merchant=null;A.src=null;renderAsk()}});
+
+function currentInput(){
+  const amt=+A.amt;if(!(amt>0))return null;
+  if(A.link)return {amountInr:amt,link:A.link};
+  if(A.merchant)return {amountInr:amt,merchant:A.merchant.name||A.merchant,...(A.merchant.inp||{})};
+  const w=WHERE.find(x=>x.id===A.where)||WHERE[0];
+  return {amountInr:amt,...w.inp};
+}
+let last=null;
+function howToPay(o,txn){
+  if(o.rail==='card'){
+    if(txn.channel==='online')return 'Enter this card at checkout'+(o.network&&S.cards.find(c=>c.id===o.cardId)?.networks?.length>1?' ('+o.network+')':'');
+    return 'Tap or swipe'+(o.network&&S.cards.find(c=>c.id===o.cardId)?.networks?.length>1?' the '+o.network+' card':' this card');
+  }
+  if(o.rail==='rupay_upi')return 'Pay by UPI with this RuPay card'+(o.upiApp?' in '+o.upiApp:' in any UPI app');
+  if(o.rail==='bank_upi')return 'Pay by UPI from your bank account'+(o.upiApp?' in '+o.upiApp:'');
+  return '';
+}
+function preferredApp(o){
+  if(o.appId)return APPS.find(a=>a.id===o.appId);
+  if(o.upiApp==='POP app')return APPS.find(a=>a.id==='pop');
+  if(o.rail==='card')return null;
+  return APPS.find(a=>S.apps.includes(a.id)&&a.pkg)||null;
+}
+function appLink(a){return a&&a.pkg?`intent://#Intent;package=${a.pkg};end`:null}
+function renderAsk(){
+  if(!CAT)return;
+  const n=A.amt?(+A.amt).toLocaleString('en-IN'):'';
+  $('#amt').innerHTML=`<span class="rs">₹</span>${n?esc(n):'<span class="mut" style="opacity:.5">0</span>'}<span class="cur"></span>`;
+  let ctx='';
+  if(A.link){const m=VE.merchantFromLink(A.link);ctx=`<span class="tagx">${esc(m?m.name:'Website')}${A.src==='shot'?' · from screenshot':''}<button data-x aria-label="Clear">✕</button></span>`}
+  else if(A.merchant){ctx=`<span class="tagx">${esc(A.merchant.name||A.merchant)}${A.src==='shot'?' · from screenshot':''}<button data-x aria-label="Clear">✕</button></span>`}
+  else ctx='Where are you paying?';
+  $('#ctx').innerHTML=ctx;
+  $('#where').style.display=(A.link||A.merchant)?'none':'';
+  $('#where').innerHTML=WHERE.map(w=>`<button class="chip ${A.where===w.id?'on':''}" data-w="${w.id}">${w.label}</button>`).join('');
+  const inp=currentInput();
+  if(!S.cards.length){$('#pick').innerHTML=`<div class="hint">Add your cards first.<br><br><button class="btn rose" id="gosetup">Set up wallet</button></div>`;$('#gosetup').onclick=()=>go('setup');return}
+  if(!inp){$('#pick').innerHTML=`<div class="hint">Type the amount, or tap 📷 to read a checkout screenshot.</div>`;last=null;return}
+  let r;
+  try{r=ask(inp)}catch(e){$('#pick').innerHTML=`<div class="hint">${esc(e.message)}</div>`;last=null;return}
+  last=r;
+  const p=r.pick,ru=r.runnerUp,amt=r.txn.amountInr;
+  const earnTxt=p.netInr>0.004?'+'+inr(p.netInr):p.netInr<-0.004?'−'+inr(-p.netInr):'₹0';
+  const app=preferredApp(p);const link=appLink(app);
+  const name=p.label.replace(/^(.*?)( on UPI.*)$/,'$1');
+  let h=`<div class="pk"><div class="use">Use</div><div class="nm">${esc(name)}</div><div class="how">${esc(howToPay(p,r.txn))}</div>
+   <div class="earn"><b>${earnTxt}</b><span>${p.netInr>=0?'you earn':'you pay extra'}</span></div>
+   <div class="why">${esc(p.reason)}${p.confidence!=='high'?`<span class="conf">${p.confidence} confidence</span>`:''}</div>
+   ${p.warnings.map(w=>`<div class="warn" style="color:#ffe1a8">⚠ ${esc(w)}</div>`).join('')}
+   <div class="acts"><button class="btn" id="paid">✓ Paid with this</button>${link?`<a class="btn ghost" href="${link}" rel="noopener">Open ${esc(app.name)}</a>`:''}</div></div>`;
+  if(ru&&(ru.close||p.confidence==='low'))h+=`<div class="ru"><span class="mut">Close 2nd</span><span class="sp"><b>${esc(ru.label)}</b></span><span>${ru.gapInr>0.01?inr(ru.gapInr)+' less':'same'}</span></div>`;
+  if(amt>=10000&&r.txn.channel!=='p2p')h+=`<button class="emi-nudge" id="toemi">Offered no-cost EMI? Check what it really costs →</button>`;
+  h+=`<button class="ru" id="allopts" style="width:100%;justify-content:space-between"><span>See all ${r.options.length} ways to pay</span><span class="mut">›</span></button>`;
+  if(r.txn.notes.length)h+=`<div class="mut sm" style="margin-top:6px">${r.txn.notes.map(esc).join('<br>')}</div>`;
+  $('#pick').innerHTML=h;
+  $('#paid').onclick=()=>paid(p,r);
+  $('#allopts').onclick=()=>openOptions(r);
+  const te=$('#toemi');if(te)te.onclick=()=>{$('#e-amt').value=amt;go('emi')};
+}
+function paid(o,r){
+  S.usage=VE.recordPayment(S.usage,o);
+  S.recent=[{at:Date.now(),amt:r.txn.amountInr,where:r.txn.merchantName||A.where,label:o.label,net:o.netInr},...(S.recent||[])].slice(0,20);
+  let msg='Logged '+o.label+'.';
+  if(o.capLeft)msg+=' '+o.capLeft.inr.toLocaleString('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:0})+' of cap left.';
+  if(o.appRule&&+o.appRule.later){
+    const it={id:uid(),title:appName(o.appRule.app)+' cashback'+(r.txn.merchantName?' · '+r.txn.merchantName:''),amount:o.appValue,start:todayStr(),due:addDays(todayStr(),+o.appRule.later),status:'pending'};
+    P.unshift(it);savePending(it);msg+=' '+inr(o.appValue)+' added to Pending.';
+  }
+  persist();A.amt='';A.link=null;A.merchant=null;A.src=null;renderAsk();renderTabs();toast(msg);
+}
+function openSheet(html){$('#sheetin').innerHTML='<div class="grab"></div>'+html;$('#sheet').classList.add('on')}
+function closeSheet(){$('#sheet').classList.remove('on')}
+$('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet'||e.target.closest('[data-close]'))closeSheet()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
+function openOptions(r){
+  openSheet(`<h2 style="margin-top:0">Every way to pay ${inr(r.txn.amountInr)}</h2>`+r.options.map((o,i)=>`<div class="opt"><div class="sp"><div class="l">${i===0?'★ ':''}${esc(o.label)}</div><div class="mut sm">${esc(o.reason)}${o.confidence!=='high'?' · '+o.confidence+' confidence':''}</div></div><div class="v ${o.netInr<0?'neg':o.netInr>0?'pos':''}">${o.netInr<0?'−'+inr(-o.netInr):inr(o.netInr)}</div></div>`).join('')+`<button class="btn ghost full" data-close style="margin-top:12px">Close</button>`);
+}
+function openMerchants(){
+  const list=VE.MERCHANTS.slice().sort((a,b)=>a.name.localeCompare(b.name));
+  openSheet(`<h2 style="margin-top:0">Where are you paying?</h2><input type="search" id="mq" placeholder="Search shops, apps, bills" aria-label="Search merchants"><div id="ml"></div>`);
+  const draw=()=>{const q=$('#mq').value.trim().toLowerCase();$('#ml').innerHTML=list.filter(m=>!q||m.name.toLowerCase().includes(q)||m.aliases.some(a=>a.includes(q))).map(m=>`<button class="cardpick" data-m="${esc(m.id)}"><span class="sp">${esc(m.name)}</span><span class="mut sm">${esc(m.categories.join(', '))}</span></button>`).join('')||`<div class="hint">Not listed yet. Pick "Online" or "Shop QR" instead.</div>`};
+  draw();$('#mq').oninput=draw;
+  $('#ml').onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;const m=VE.MERCHANTS.find(x=>x.id===b.dataset.m);A.merchant={name:m.name};A.link=null;closeSheet();renderAsk()};
+}
+$('#b-link').onclick=()=>{
+  openSheet(`<h2 style="margin-top:0">Paste a checkout link</h2><div class="mut sm" style="margin-bottom:8px">Valyou reads the shop from the link. Then type the amount.</div><input type="url" id="lk" placeholder="https://www.amazon.in/…" aria-label="Checkout link"><button class="btn rose full" id="lkgo" style="margin-top:10px">Use this link</button>`);
+  $('#lk').focus();
+  $('#lkgo').onclick=()=>{let v=$('#lk').value.trim();if(!v)return;if(!/^https?:/i.test(v))v='https://'+v;
+    const m=VE.merchantFromLink(v);A.link=v;A.merchant=null;A.src='link';closeSheet();renderAsk();toast(m?'Shop: '+m.name:"Didn't recognise this site, so treating it as general online shopping")};
+};
+// screenshot → amount + merchant (Claude inside claude.ai, on-device OCR elsewhere)
+$('#shot').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)readImage(f)});
+let tessP=null;
+function loadTess(){return tessP||(tessP=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';s.onload=()=>ok(window.Tesseract);s.onerror=no;document.head.appendChild(s)}))}
+function parseCheckout(text){
+  const lines=text.split(/\n+/).map(l=>l.trim()).filter(Boolean);
+  const amtRe=/(?:₹|rs\.?|inr|₹|z|%)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/gi;
+  let best=null,score=-1;
+  lines.forEach((l,i)=>{const low=l.toLowerCase();let m;amtRe.lastIndex=0;
+    while((m=amtRe.exec(l))){const v=parseFloat(m[1].replace(/,/g,''));if(!(v>0)||v>5e6)continue;
+      let sc=1;if(/order total|grand total|total amount|amount payable|to pay|you pay|pay now|net payable|payable|total/.test(low))sc+=5;
+      if(/save|saving|discount|off|mrp|cashback|delivery|fee/.test(low))sc-=3;
+      const near=(lines[i-1]||'').toLowerCase();if(/total|payable|pay/.test(near))sc+=3;
+      if(sc>score||(sc===score&&v>best)){score=sc;best=v}}});
+  const low=text.toLowerCase();
+  const m=VE.MERCHANTS.find(x=>x.aliases.some(a=>a.length>3&&low.includes(a))||x.domains.some(d=>low.includes(d)));
+  return {amount:best,merchant:m?m.name:null,upi_only:/scan.*qr|upi id|@ok|@ybl|@paytm|@upi|bhim/.test(low)&&!/card/.test(low),international:/\$\s?\d|usd|eur|€|£/.test(low)};
+}
+async function readImage(f){
+  $('#pick').innerHTML=`<div class="hint"><span class="spin"></span> Reading your screenshot…</div>`;
+  if(cur!=='ask')go('ask');
+  let out=null;
+  try{
+    let sample=null;try{sample=window.claude&&claude.use?await claude.use('sample'):null}catch(err){}
+    if(sample){
+      const names=VE.MERCHANTS.map(m=>m.name).join(', ');
+      out=await sample.json(`This is a screenshot of a checkout or payment screen in India. Return JSON only: {"amount": number|null (the final amount payable in rupees, after discounts), "merchant": string|null (pick from this list if it matches, else the shop or app name as shown: ${names}), "upi_only": boolean (true if it is a UPI QR or UPI collect screen), "international": boolean (true if priced in a foreign currency)}.`,{images:[f],modelTier:'quick'});
+    }else{
+      const T=await loadTess();
+      const r=await T.recognize(f,'eng');
+      out=parseCheckout(r.data.text||'');
+    }
+  }catch(err){renderAsk();toast(err&&err.code==='rate_limited'?'Too many reads just now. Type the amount.':"Couldn't read that screenshot. Type the amount.");return}
+  if(out&&out.amount>0)A.amt=String(Math.round(out.amount));
+  A.link=null;A.src='shot';
+  if(out&&out.merchant){const m=VE.findMerchant(out.merchant);A.merchant=m?{name:m.name}:{name:out.merchant,inp:{channel:'online'}}}
+  if(out&&out.upi_only){if(A.merchant)A.merchant={...A.merchant,inp:{...(A.merchant.inp||{}),accepts:{card:false,upi:true}}};else A.where='qr'}
+  if(out&&out.international&&A.merchant)A.merchant.inp={...(A.merchant.inp||{}),international:true};
+  renderAsk();toast(out&&out.amount?'Read '+inr(out.amount)+(out.merchant?' at '+out.merchant:'')+'. Check it.':"Couldn't find an amount. Type it in.");
+}
+// shared from another app (Android share menu)
+async function takeShare(){
+  const q=new URLSearchParams(location.search);if(!q.has('shared'))return;
+  try{history.replaceState(null,'',location.pathname+'#ask')}catch(e){}
+  try{
+    const c=await caches.open('valyou-share');const mr=await c.match('shared-meta');if(!mr)return;
+    const meta=await mr.json();await c.delete('shared-meta');
+    if(meta.image){const ir=await c.match('shared-image');await c.delete('shared-image');if(ir){readImage(await ir.blob());return}}
+    const all=[meta.url,meta.text,meta.title].join(' ');
+    const u=(all.match(/https?:\/\/\S+/)||[])[0];
+    const am=(all.match(/(?:₹|rs\.?|inr)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/i)||[])[1];
+    if(am)A.amt=String(Math.round(parseFloat(am.replace(/,/g,''))));
+    if(u){A.link=u;A.merchant=null;A.src='link';const m=VE.merchantFromLink(u);go('ask');toast((m?m.name:'Link')+' received. Type the amount.')}
+    else go('ask');
+  }catch(e){console.warn(e)}
+}
+// install
+let instEvt=null;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEvt=e;$('#b-inst').hidden=false});
+$('#b-inst').onclick=async()=>{if(!instEvt)return;instEvt.prompt();await instEvt.userChoice;instEvt=null;$('#b-inst').hidden=true};
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(e=>console.warn(e));
+
+// ---------------------------------------------------------------- PENDING
+function renderPend(){
+  const t=todayStr();
+  const open=P.filter(p=>p.status==='pending').sort((a,b)=>a.due.localeCompare(b.due));
+  const got=P.filter(p=>p.status==='got');
+  const owed=open.reduce((s,p)=>s+p.amount,0);
+  let h=`<div class="card"><div class="mut sm">Owed to you</div><div class="big">${inr(owed,0)}</div><div class="mut sm">${open.length} promise${open.length===1?'':'s'}${open.filter(p=>p.due<t).length?` · <span class="red">${open.filter(p=>p.due<t).length} overdue</span>`:''}</div></div>`;
+  h+=open.map(p=>{const tot=Math.max(1,dayDiff(p.start,p.due)),el=dayDiff(p.start,t),od=p.due<t;
+    return `<div class="pd ${od?'od':''}"><div class="row"><div class="sp"><div style="font-weight:600">${esc(p.title)}</div><div class="sm ${od?'red':'mut'}">${od?'Overdue by '+dayDiff(p.due,t)+' days':'Due by '+fmtDate(p.due)+' · '+dayDiff(t,p.due)+' days left'}</div></div><div style="font:600 20px 'Inter Tight'">${inr2(p.amount)}</div></div>
+    <div class="bar"><i style="width:${Math.min(100,Math.max(3,el/tot*100))}%"></i></div>
+    <div class="row sm mut"><span>Paid ${fmtDate(p.start)}</span><span class="sp"></span>
+    ${od?`<button class="btn ghost" style="min-height:36px;padding:0 12px;font-size:13px" data-chase="${p.id}">Copy chase message</button>`:''}
+    <button class="btn" style="min-height:36px;padding:0 12px;font-size:13px" data-got="${p.id}">Got it ✓</button></div></div>`}).join('')||`<div class="hint">Nothing pending. When a store or app says "cashback credited later", add it here so it doesn't slip.</div>`;
+  h+=`<h2>Add a promise</h2><div class="card">
+   <label class="f" for="p-t">What was promised</label><input type="text" id="p-t" placeholder="Washer EMI cashback, Federal">
+   <div class="grid2"><div><label class="f" for="p-a">Amount (₹)</label><input type="number" inputmode="decimal" id="p-a" placeholder="658.21"></div>
+   <div><label class="f" for="p-d">Paid on</label><input type="date" id="p-d" value="${t}"></div></div>
+   <label class="f" for="p-w">Should arrive within</label><select id="p-w"><option value="30">30 days</option><option value="45">45 days</option><option value="60">60 days</option><option value="90" selected>90 days</option><option value="120">120 days</option></select>
+   <button class="btn rose full" id="p-add" style="margin-top:12px">Add</button></div>`;
+  if(got.length)h+=`<details><summary>Received: ${inr(got.reduce((s,p)=>s+p.amount,0),0)} from ${got.length}</summary>${got.map(p=>`<div class="ln"><span>${esc(p.title)}</span><span>${inr2(p.amount)} <button class="mut" data-del="${p.id}" aria-label="Remove">✕</button></span></div>`).join('')}</details>`;
+  $('#pend').innerHTML=h;
+  $('#p-add').onclick=()=>{const title=$('#p-t').value.trim(),amount=+$('#p-a').value,start=$('#p-d').value||t;if(!title||!(amount>0)){toast('Add what was promised and the amount');return}
+    const it={id:uid(),title,amount,start,due:addDays(start,+$('#p-w').value),status:'pending'};P.unshift(it);savePending(it);renderPend();renderTabs();toast('Added. Valyou will flag it if it is late.')};
+}
+$('#pend').addEventListener('click',async e=>{
+  const g=e.target.closest('[data-got]'),c=e.target.closest('[data-chase]'),d=e.target.closest('[data-del]');
+  if(g){const it=P.find(p=>p.id===g.dataset.got);it.status='got';it.gotOn=todayStr();savePending(it);renderPend();renderTabs();toast('Nice. '+inr2(it.amount)+' received.')}
+  if(d){P=P.filter(p=>p.id!==d.dataset.del);dropPending(d.dataset.del);renderPend()}
+  if(c){const it=P.find(p=>p.id===c.dataset.chase);
+    const msg=`Hello, I was promised a cashback of ${inr2(it.amount)} for a payment on ${new Date(it.start+'T12:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'long',year:'numeric'})} (${it.title}). It was due by ${new Date(it.due+'T12:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'long',year:'numeric'})} and has not been credited yet. Please credit it or tell me when it will be credited.`;
+    try{await navigator.clipboard.writeText(msg);toast('Copied. Paste it in the bank chat or email.')}catch(err){openSheet(`<h2 style="margin-top:0">Chase message</h2><div class="card" style="user-select:all">${esc(msg)}</div><button class="btn ghost full" data-close>Close</button>`)}}
+});
+
+// ---------------------------------------------------------------- EMI
+const FEES={federal:{pct:1,min:99},icici:{pct:2.99,max:299},hdfc:{flat:299},sbi:{flat:199},none:{flat:0}};
+function emiCalc(i){
+  const fee=i.bank==='custom'?(+i.fflat>0?{flat:+i.fflat}:{pct:+i.fpct||0}):FEES[i.bank];
+  const upPb=i.pbt==='upfront'?i.pb:0,laterPb=i.pbt==='later'?i.pb:0;
+  const L=i.amt-upPb,r=i.rate/1200,n=i.n;
+  const emi=r>0?Math.floor(L*r*(1+r)**n/((1+r)**n-1)*100+1e-6)/100:Math.floor(L/n*100)/100;
+  const total=Math.round(emi*n*100)/100,interest=Math.max(0,total-L),gstI=interest*.18;
+  let f=fee.flat!=null?fee.flat:i.amt*fee.pct/100;if(fee.min)f=Math.max(f,fee.min);if(fee.max)f=Math.min(f,fee.max);
+  const feeT=f*1.18,out=total+gstI+feeT,net=out-laterPb,extra=net-i.amt;
+  return {emi,total,interest,gstI,f,feeT,out,net,extra,L,upPb,laterPb};
+}
+function renderEmi(){
+  const i={amt:+$('#e-amt').value,n:+$('#e-n').value,rate:+$('#e-rate').value,bank:$('#e-bank').value,fpct:$('#e-fpct').value,fflat:$('#e-fflat').value,pb:+$('#e-pb').value||0,pbt:$('#e-pbt').value,disc:+$('#e-disc').value||0};
+  $('#e-customwrap').hidden=i.bank!=='custom';
+  if(!(i.amt>0)){$('#e-out').innerHTML=`<div class="hint">Enter the amount to see the real cost.</div>`;return}
+  const c=emiCalc(i);
+  const gain=i.disc-c.extra;
+  let best='';
+  try{if(S.cards.length&&CAT){const rr=ask({amountInr:i.amt+i.disc,channel:'in_store',categories:['electronics']});if(rr.pick.netInr>=1)best=rr.pick}}catch(e){}
+  let v;
+  if(i.disc){v=gain>0?`<div class="verdict good"><div class="sm">Take the EMI</div><b class="n">${inr(gain,0)} better off</b><div class="sm">The ${inr(i.disc,0)} discount you only get with EMI beats the ${inr(c.extra,0)} the EMI costs.</div></div>`
+    :`<div class="verdict bad"><div class="sm">Pay upfront</div><b class="n">EMI loses ${inr(-gain,0)}</b><div class="sm">The EMI costs ${inr(c.extra,0)}, more than the ${inr(i.disc,0)} discount.</div></div>`}
+  else v=c.extra>1?`<div class="verdict bad"><div class="sm">Not free</div><b class="n">EMI costs ${inr(c.extra,0)} more</b><div class="sm">than paying ${inr(i.amt,0)} upfront. Take it only if you need the cash flow.</div></div>`
+    :`<div class="verdict good"><div class="sm">Really no-cost</div><b class="n">About ₹0 extra</b><div class="sm">The cashback covers the interest, GST and fee.</div></div>`;
+  if(best)v+=`<div class="mut sm" style="margin:-2px 0 10px">Paying upfront with ${esc(best.label)} would also earn about ${inr(best.netInr,0)}. EMI swipes often earn less, so check your card's terms.</div>`;
+  let h=v+`<div class="card">
+   <div class="ln"><span>${i.n} EMIs of ${inr2(c.emi)}</span><span>${inr2(c.total)}</span></div>
+   ${c.upPb?`<div class="ln"><span class="mut">Loan after ${inr2(c.upPb)} taken off now</span><span class="mut">${inr2(c.L)}</span></div>`:''}
+   <div class="ln"><span>Interest inside the EMIs</span><span>${inr2(c.interest)}</span></div>
+   <div class="ln"><span>GST 18% on interest</span><span>+${inr2(c.gstI)}</span></div>
+   <div class="ln"><span>Processing fee ${inr2(c.f)} + GST</span><span>+${inr2(c.feeT)}</span></div>
+   <div class="ln tot"><span>You pay the bank</span><span>${inr2(c.out)}</span></div>
+   ${c.laterPb?`<div class="ln"><span>Cashback promised later</span><span>−${inr2(c.laterPb)}</span></div><div class="ln tot"><span>Net, if it arrives</span><span>${inr2(c.net)}</span></div>`:''}
+   <div class="ln tot"><span>Extra vs paying ${inr(i.amt,0)} now</span><span class="${c.extra>1?'red':''}">+${inr2(c.extra)}</span></div></div>
+   <div class="mut sm">Accurate to about ±₹20: banks count the first month's interest slightly differently.</div>`;
+  if(c.laterPb||c.upPb)h+=`<div class="warn">⚠ Don't close this loan early. The cashback is cancelled and some banks add a 3% fee.</div>`;
+  if(c.laterPb)h+=`<button class="btn ghost full" id="e-track" style="margin-top:10px">Track the ${inr2(c.laterPb)} cashback in Pending</button>`;
+  $('#e-out').innerHTML=h;
+  const tr=$('#e-track');if(tr)tr.onclick=()=>{const it={id:uid(),title:'EMI cashback · '+inr(i.amt,0)+' purchase',amount:c.laterPb,start:todayStr(),due:addDays(todayStr(),90),status:'pending'};P.unshift(it);savePending(it);renderTabs();toast('Added to Pending, due in 90 days')};
+}
+['e-amt','e-n','e-rate','e-bank','e-fpct','e-fflat','e-pb','e-pbt','e-disc'].forEach(id=>$('#'+id).addEventListener('input',renderEmi));
+$('#e-ex').onclick=()=>{$('#e-amt').value=41240;$('#e-n').value=3;$('#e-rate').value=15.99;$('#e-bank').value='icici';$('#e-pb').value=1105.23;$('#e-pbt').value='later';$('#e-disc').value=3000;renderEmi()};
+
+// ---------------------------------------------------------------- TREASURES
+const TR=[
+ {need:[],k:'EMI',t:'"No-cost" EMI is rarely free',b:'GST on the interest and a processing fee usually make it cost ₹500 to ₹1,200 extra on a ₹30,000 to ₹40,000 purchase. Worth it only when a discount needs EMI. Check it in EMI check.'},
+ {need:['sbi-cashback'],k:'SBI Cashback',t:'Your 5% has a ceiling',b:'5% online stops at ₹2,000 cashback per statement cycle (₹40,000 of spend). After that, Valyou moves you to your next best card.'},
+ {need:['federal-scapia'],k:'Scapia',t:'Abroad? Scapia Visa costs nothing extra',b:'0% forex markup. Most other cards lose 2 to 3% after markup and GST, on every foreign payment.'},
+ {need:['federal-scapia'],k:'Scapia',t:'Bills still earn on Scapia Visa',b:'2% on the first ₹20,000 of bills a month, while SBI Cashback, OneCard and POP-CLUB earn nothing on bills.'},
+ {need:['federal-scapia'],k:'Scapia',t:'Book travel inside the Scapia app',b:'20 coins per ₹100, about 4%, double the everyday rate. Coins only spend on Scapia travel, so this is where they shine.'},
+ {need:['icici-sapphiro'],k:'Sapphiro',t:'You have airport lounges',b:'2 free international lounge visits a year with Priority Pass. Domestic lounges open after ₹75,000 spend in the previous quarter. Guests are charged in dollars, so check first.'},
+ {need:['yes-pop-club','federal-scapia'],k:'Small QR payments',t:'Under ₹500? Use POP',b:'Scapia RuPay earns nothing below ₹500 on UPI. POP-CLUB through the POP app still earns coins.'},
+ {need:[],k:'Fees',t:"Never pay rent or wallet loads by card",b:'Cards charge about 1% on rent, education and wallet loads, and earn nothing. Bank UPI is free.'},
+ {need:[],k:'UPI',t:'Credit cards on UPI only pay shops',b:'RuPay credit cards on UPI work for shop QR codes and checkouts, not for sending money to people.'},
+ {need:[],k:'Promises',t:'Cashback "credited later" often never comes',b:'Log each promise in Pending with its deadline. Valyou flags it when it is late and writes the chase message for you.'}];
+function renderTr(){
+  const ids=new Set(S.cards.map(c=>c.id));
+  $('#tr').innerHTML=TR.filter(x=>x.need.every(n=>ids.has(n))).map(x=>`<div class="tr"><div class="k">${esc(x.k)}</div><h3>${esc(x.t)}</h3><div class="mut">${esc(x.b)}</div></div>`).join('');
+}
+
+// ---------------------------------------------------------------- WALLET
+function cardName(id){const c=byId.get(id);return c?c.card_name.replace(/ Credit Card$/,''):id}
+function renderWal(){
+  let h=S.cards.map((c,i)=>{const k=byId.get(c.id);if(!k)return '';
+    const caps=k.rules.filter(r=>r.cap&&typeof r.cap.amount==='number');
+    const multi=k.networks.length>1;
+    return `<div class="wc"><div class="row"><div class="sp"><div class="t">${esc(cardName(c.id))}</div><div class="mut sm">${esc(k.bank)} · ${esc((c.networks||[]).join(' + '))}</div></div><button class="mut" data-rm="${i}" aria-label="Remove card" style="width:44px;height:44px">✕</button></div>
+    <details><summary>Details and caps used</summary>
+     ${multi?`<label class="f">Networks you hold</label><div class="wrapchips">${k.networks.map(n=>`<button class="chip ${c.networks.includes(n)?'on':''}" data-net="${i}|${esc(n)}">${esc(n)}</button>`).join('')}</div>`:''}
+     <label class="f" for="cy${i}">Statement cycle starts on</label><select id="cy${i}" data-cy="${i}">${Array.from({length:28},(_,d)=>`<option value="${d+1}" ${(c.cycle||1)===d+1?'selected':''}>${d+1}${['st','nd','rd'][((d+1)%10)-1]&&![11,12,13].includes(d+1)?['st','nd','rd'][((d+1)%10)-1]:'th'}</option>`).join('')}</select>
+     ${caps.map(r=>{const u=r.cap.unit==='inr'?'₹ cashback':r.cap.unit==='points'?'points':'₹ spent';return `<label class="f">${esc(r.label||r.rule_id)}: already used this period (${u}, cap ${r.cap.amount.toLocaleString('en-IN')})</label><div class="row"><input type="number" inputmode="decimal" placeholder="0" data-cap="${i}|${esc(r.rule_id)}"><button class="btn ghost" data-capset="${i}|${esc(r.rule_id)}">Set</button></div>`}).join('')}
+    </details></div>`}).join('');
+  h+=`<button class="btn ghost full" id="addcards">+ Add or change cards</button>`;
+  h+=`<h2>Payment apps</h2><div class="apps">${APPS.map(a=>`<button class="app ${S.apps.includes(a.id)?'on':''}" data-app="${a.id}">${esc(a.name)}</button>`).join('')}</div>`;
+  h+=`<h2>App offers</h2><div class="mut sm" style="margin-bottom:8px">Cashback a UPI app gives on top of the card, like "PhonePe 2% up to ₹50". Valyou adds it to the pick.</div>`;
+  h+=S.appRules.map((r,i)=>`<div class="wc"><div class="row"><div class="sp"><div class="t">${esc(appName(r.app))}: ${esc(r.label||'offer')}</div><div class="mut sm">${r.kind==='pct'?esc(r.value)+'%':'₹'+esc(r.value)}${+r.max?' up to ₹'+esc(r.max):''}${+r.min?' · min ₹'+esc(r.min):''} · ${r.rail==='bank'?'bank UPI':r.rail==='credit'?'RuPay credit on UPI':'any UPI'}${r.where?' · '+esc(r.where):''}${r.until?' · till '+fmtDate(r.until):''}${+r.later?' · credited in '+esc(r.later)+' days':''}</div></div><button class="mut" data-rr="${i}" aria-label="Remove offer" style="width:44px;height:44px">✕</button></div></div>`).join('');
+  h+=`<details class="card"><summary>+ Add an app offer</summary>
+   <label class="f" for="o-app">App</label><select id="o-app">${APPS.map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join('')}</select>
+   <label class="f" for="o-l">Name</label><input type="text" id="o-l" placeholder="Scratch card on bills">
+   <div class="grid2"><div><label class="f" for="o-k">Type</label><select id="o-k"><option value="pct">% of amount</option><option value="flat">Flat ₹</option></select></div>
+   <div><label class="f" for="o-v">Value</label><input type="number" inputmode="decimal" id="o-v" placeholder="2"></div>
+   <div><label class="f" for="o-max">Max ₹ (optional)</label><input type="number" inputmode="decimal" id="o-max"></div>
+   <div><label class="f" for="o-min">Min payment ₹</label><input type="number" inputmode="decimal" id="o-min"></div></div>
+   <label class="f" for="o-r">Paid with</label><select id="o-r"><option value="any">Any UPI</option><option value="bank">Bank account UPI</option><option value="credit">RuPay credit card on UPI</option></select>
+   <label class="f" for="o-w">Only at (optional: shop names or categories, comma separated)</label><input type="text" id="o-w" placeholder="electricity, swiggy">
+   <div class="grid2"><div><label class="f" for="o-u">Valid till</label><input type="date" id="o-u"></div>
+   <div><label class="f" for="o-lt">Credited later?</label><select id="o-lt"><option value="0">Instantly</option><option value="7">Within 7 days</option><option value="30">Within 30 days</option><option value="90">Within 90 days</option></select></div></div>
+   <button class="btn rose full" id="o-add" style="margin-top:12px">Add offer</button></details>`;
+  h+=`<h2>This device</h2><div class="mut sm">${db&&me?'Your wallet is saved to your Claude account, private to you.':'Saved on this phone only. Nothing is sent anywhere.'}</div>`;
+  $('#wal').innerHTML=h;
+}
+$('#wal').addEventListener('click',e=>{
+  const t=e.target.closest('button,select');if(!t)return;const d=t.dataset;
+  if(d.rm!=null){S.cards.splice(+d.rm,1);persist();renderWal()}
+  else if(d.net){const [i,n]=d.net.split('|');const c=S.cards[+i];c.networks=c.networks.includes(n)?c.networks.filter(x=>x!==n):[...c.networks,n];if(!c.networks.length)c.networks=[n];persist();renderWal();$('#wal').querySelectorAll('details')[+i].open=true}
+  else if(d.capset){const [i,rid]=d.capset.split('|');const v=+document.querySelector(`[data-cap="${CSS.escape(d.capset)}"]`).value||0;
+    try{S.usage=VE.setCapUsed(S.usage,CAT,wallet(),rid,v);persist();toast('Cap usage set')}catch(err){toast(err.message)}}
+  else if(d.app){S.apps=S.apps.includes(d.app)?S.apps.filter(x=>x!==d.app):[...S.apps,d.app];persist();renderWal()}
+  else if(d.rr!=null){S.appRules.splice(+d.rr,1);persist();renderWal()}
+  else if(t.id==='addcards'){go('setup')}
+  else if(t.id==='o-add'){const r={id:uid(),app:$('#o-app').value,label:$('#o-l').value.trim()||'offer',kind:$('#o-k').value,value:+$('#o-v').value,max:+$('#o-max').value||0,min:+$('#o-min').value||0,rail:$('#o-r').value,where:$('#o-w').value.trim(),until:$('#o-u').value,later:+$('#o-lt').value,conf:'medium'};
+    if(!(r.value>0)){toast('Add the offer value');return}
+    if(!S.apps.includes(r.app))S.apps.push(r.app);S.appRules.push(r);persist();renderWal();toast('Offer added')}
+});
+$('#wal').addEventListener('change',e=>{const d=e.target.dataset;if(d.cy!=null){S.cards[+d.cy].cycle=+e.target.value;persist()}});
+
+// ---------------------------------------------------------------- SETUP
+let sel=new Set(),bank='All';
+function renderSetup(){
+  sel=new Set(S.cards.map(c=>c.id));
+  const banks=['All',...new Set(CAT.cards.map(c=>c.bank))];
+  $('#banks').innerHTML=banks.map(b=>`<button class="chip ${b===bank?'on':''}" data-b="${esc(b)}">${esc(b.replace(/ Bank$/,''))}</button>`).join('');
+  drawList();['st1','st2','st3'].forEach((s,i)=>$('#'+s).classList.toggle('on',i===0));
+}
+function drawList(){
+  const q=$('#q').value.trim().toLowerCase();
+  const list=CAT.cards.filter(c=>(bank==='All'||c.bank===bank)&&(!q||(c.bank+' '+c.card_name+' '+(c.aliases||[]).join(' ')).toLowerCase().includes(q)));
+  list.sort((a,b)=>(sel.has(b.id)-sel.has(a.id))||a.bank.localeCompare(b.bank)||a.card_name.localeCompare(b.card_name));
+  $('#clist').innerHTML=list.map(c=>`<button class="cardpick ${sel.has(c.id)?'on':''}" data-c="${esc(c.id)}" aria-pressed="${sel.has(c.id)}"><span class="tick">${sel.has(c.id)?'✓':''}</span><span class="sp"><div>${esc(c.card_name.replace(/ Credit Card$/,''))}</div><div class="mut sm">${esc(c.bank)}${c.card_type==='debit'?' · debit':''}</div></span></button>`).join('')||`<div class="hint">Not in the catalogue yet. Ask for it to be added.</div>`;
+  $('#st1n').textContent=sel.size?`Next · ${sel.size} card${sel.size>1?'s':''}`:'Next';
+}
+$('#q').addEventListener('input',drawList);
+$('#banks').addEventListener('click',e=>{const b=e.target.closest('[data-b]');if(b){bank=b.dataset.b;renderSetupBanks();drawList()}});
+function renderSetupBanks(){$('#banks').querySelectorAll('[data-b]').forEach(x=>x.classList.toggle('on',x.dataset.b===bank))}
+$('#clist').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;const id=b.dataset.c;sel.has(id)?sel.delete(id):sel.add(id);b.classList.toggle('on',sel.has(id));b.querySelector('.tick').textContent=sel.has(id)?'✓':'';$('#st1n').textContent=sel.size?`Next · ${sel.size} card${sel.size>1?'s':''}`:'Next'});
+let draft=[];
+$('#st1n').onclick=()=>{
+  if(!sel.size){toast('Tick at least one card');return}
+  draft=[...sel].map(id=>{const old=S.cards.find(c=>c.id===id);const k=byId.get(id);return old?{...old}:{id,networks:[k.networks[0]],cycle:1}});
+  $('#det').innerHTML=draft.map((c,i)=>{const k=byId.get(c.id);return `<div class="wc"><div class="t">${esc(cardName(c.id))}</div>
+   ${k.networks.length>1?`<label class="f">Networks you hold (tap all)</label><div class="wrapchips">${k.networks.map(n=>`<button class="chip ${c.networks.includes(n)?'on':''}" data-dn="${i}|${esc(n)}">${esc(n)}</button>`).join('')}</div>`:''}
+   <label class="f" for="dc${i}">Statement cycle starts on</label><select id="dc${i}" data-dc="${i}">${Array.from({length:28},(_,d)=>`<option value="${d+1}" ${(c.cycle||1)===d+1?'selected':''}>Day ${d+1}</option>`).join('')}</select></div>`}).join('');
+  $('#st1').classList.remove('on');$('#st2').classList.add('on');window.scrollTo(0,0);
+};
+$('#det').addEventListener('click',e=>{const b=e.target.closest('[data-dn]');if(!b)return;const [i,n]=b.dataset.dn.split('|');const c=draft[+i];c.networks=c.networks.includes(n)?c.networks.filter(x=>x!==n):[...c.networks,n];if(!c.networks.length)c.networks=[n];b.parentNode.querySelectorAll('[data-dn]').forEach(x=>x.classList.toggle('on',c.networks.includes(x.dataset.dn.split('|')[1])))});
+$('#det').addEventListener('change',e=>{const d=e.target.dataset;if(d.dc!=null)draft[+d.dc].cycle=+e.target.value});
+$('#st2n').onclick=()=>{
+  $('#appgrid').innerHTML=APPS.map(a=>`<button class="app ${S.apps.includes(a.id)?'on':''}" data-a="${a.id}">${esc(a.name)}</button>`).join('');
+  $('#bankupi').checked=S.bankUpi!==false;
+  $('#st2').classList.remove('on');$('#st3').classList.add('on');window.scrollTo(0,0);
+};
+$('#appgrid').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)b.classList.toggle('on')});
+$('#st3n').onclick=()=>{
+  S.cards=draft;S.apps=[...$('#appgrid').querySelectorAll('.on')].map(b=>b.dataset.a);S.bankUpi=$('#bankupi').checked;
+  if(S.apps.includes('pop')&&!S.appRules.some(r=>r.seed==='pop-bank'))S.appRules.push({id:uid(),seed:'pop-bank',app:'pop',label:'2 coins per ₹100 on bank UPI',kind:'pct',value:0.2,max:5,min:0,rail:'bank',where:'',until:'',later:0,conf:'medium'});
+  const first=!S.setupDone;S.setupDone=true;persist();
+  if(first){A.amt='2000';A.where='amazon';A.merchant=null;A.link=null}
+  go('ask');
+};
+
+// ---------------------------------------------------------------- boot
+function renderAll(){renderTabs();go(['ask','pend','emi','tr','wal'].includes(location.hash.slice(1))?location.hash.slice(1):'ask')}
+fetch('catalogue.json').then(r=>r.json()).then(c=>{
+  CAT=c;byId=new Map(c.cards.map(x=>[x.id,x]));
+  if(!S.setupDone)go('setup');else{renderAll();takeShare()}
+  connect();
+}).catch(e=>{$('#boot').textContent="Couldn't load the card catalogue. Reload to try again."});
+window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(h&&h!==cur&&['ask','pend','emi','tr','wal'].includes(h)&&S.setupDone)go(h)});
+}
+</script>
+</body></html>

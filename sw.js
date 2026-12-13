@@ -1,0 +1,43 @@
+// Valyou service worker: offline app shell + Android share target.
+const V = 'valyou-v1';
+const SHELL = ['./', './index.html', './ve.js', './catalogue.json', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+
+self.addEventListener('install', (e) => {
+  e.waitUntil(caches.open(V).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+});
+self.addEventListener('activate', (e) => {
+  e.waitUntil(
+    caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== V && k !== 'valyou-share').map((k) => caches.delete(k))))
+      .then(() => self.clients.claim()),
+  );
+});
+
+self.addEventListener('fetch', (e) => {
+  const url = new URL(e.request.url);
+  // Share sheet: stash what was shared, then open the app on it.
+  if (e.request.method === 'POST' && url.pathname.endsWith('/share-target')) {
+    e.respondWith((async () => {
+      const form = await e.request.formData();
+      const c = await caches.open('valyou-share');
+      await c.delete('shared-image');
+      const meta = { title: form.get('title') || '', text: form.get('text') || '', url: form.get('url') || '', at: Date.now() };
+      const file = form.get('image');
+      if (file && file.size) {
+        await c.put('shared-image', new Response(file, { headers: { 'content-type': file.type || 'image/png' } }));
+        meta.image = true;
+      }
+      await c.put('shared-meta', new Response(JSON.stringify(meta), { headers: { 'content-type': 'application/json' } }));
+      return Response.redirect(new URL('./?shared=1', self.registration.scope).href, 303);
+    })());
+    return;
+  }
+  if (e.request.method !== 'GET' || url.origin !== self.location.origin) return;
+  // Stale-while-revalidate: instant from cache, refreshed in the background.
+  e.respondWith((async () => {
+    const c = await caches.open(V);
+    const key = url.pathname.endsWith('/') ? './' : e.request;
+    const hit = await c.match(key, { ignoreSearch: true });
+    const net = fetch(e.request).then((r) => { if (r.ok) c.put(key, r.clone()); return r; }).catch(() => hit);
+    return hit || net;
+  })());
+});
