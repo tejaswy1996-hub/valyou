@@ -38,7 +38,7 @@ try {
     }
   }
 } catch (e) { console.warn(e); }
-S.prefs = { ...blank().prefs, ...(S.prefs || {}) }; S.over = { caps: {}, ...(S.over || {}) };
+S.prefs = { ...blank().prefs, ...(S.prefs || {}) }; S.appRules = (S.appRules || []).filter((r) => r.seed !== 'pop-bank'); // the engine now knows POP's own coins S.over = { caps: {}, ...(S.over || {}) };
 const save = () => { try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) { toast('Could not save on this device'); } };
 
 let CAT = null, CATX = null, byId = new Map();
@@ -57,11 +57,12 @@ function cardName(id) { const k = card(id); if (!k) return id; const n = short(k
 function wallet() {
   return {
     bankUpi: S.bankUpi !== false,
-    cards: S.cards.map((c) => ({ card_id: c.id, networks: c.networks, cycleStartDay: c.statementDay ? (c.statementDay % 28) + 1 : 1, statementDay: c.statementDay || undefined, dueDay: c.dueDay || undefined, pointValueInr: c.pointValueInr || undefined, capOverrides: capOverridesFor(c.id) })),
+    cards: S.cards.map((c) => ({ card_id: c.id, networks: c.networks, cycleStartDay: c.statementDay ? (c.statementDay % 28) + 1 : 1, statementDay: c.statementDay || undefined, dueDay: c.dueDay || undefined, pointValueInr: c.pointValueInr || undefined, pointsBalance: c.points ?? undefined, capOverrides: capOverridesFor(c.id) })),
   };
 }
 function capOverridesFor(id) { const o = {}; for (const [rid, v] of Object.entries(S.over.caps)) if (rid.startsWith(id + '#')) o[rid] = v; return Object.keys(o).length ? o : undefined; }
-const profile = () => ({ salaryDay: S.prefs.salaryDay || undefined, goal: S.prefs.goal || undefined, coupons: S.coupons.filter((c) => !c.used) });
+const PREF = { money: 'value', cash: 'cash', time: 'time', goal: 'goal' };
+const profile = () => { const g = S.prefs.goal; return { preference: PREF[S.prefs.motive] || 'value', salaryDay: S.prefs.salaryDay || undefined, goal: g && g.text ? { kind: 'travel', label: g.text, cardId: g.cardId || undefined, date: g.date || undefined } : undefined }; };
 
 // ================================================================ visuals
 function logo(o, cls = '') { // o: {name, domain, bg, ink, mono}
@@ -104,7 +105,12 @@ function salaryCovering(due, pay) { // latest salary day on or before the due da
   return { date: s, after: s > pay, count: n };
 }
 function timeline(o, pay) {
-  if (o.freeDays != null && o.dueDate) return { pay, stmt: o.statementDate, due: o.dueDate, days: o.freeDays, sal: salaryCovering(o.dueDate, pay) };
+  if (o.freeDays != null && o.timeline) {
+    if (o.rail === 'bank_upi' || !o.isCredit) return { pay, now: true, days: 0 };
+    if (o.timeline.known === false) return { pay, unknown: true };
+    const sal = o.timeline.salaryDate ? { date: o.timeline.salaryDate, after: o.timeline.salaryDate > pay, count: o.timeline.salariesBeforeDue || 0 } : salaryCovering(o.dueDate, pay);
+    return { pay, stmt: o.statementDate, due: o.dueDate, days: o.freeDays, sal, float: o.timeline.floatValueInr };
+  }
   if (o.rail === 'bank_upi' || !o.isCredit) return { pay, now: true, days: 0 };
   const c = mine(o.cardId);
   if (!c || !c.statementDay) return { pay, unknown: true };
@@ -115,7 +121,7 @@ function timeline(o, pay) {
 
 // ================================================================ engine glue
 function pointsOf(o) {
-  if (o.points) return o.points;
+  if ('points' in o) return o.points ? { ...o.points, amount: o.points.amount } : null;
   const k = card(o.cardId); if (!k || !(o.rewardInr > 0)) return null;
   const cur = k.reward_currency || {};
   const isPts = k.card_type !== 'cashback' && k.card_type !== 'debit' && !/cash ?back|balance/i.test(cur.name || '');
@@ -132,7 +138,7 @@ function matchWhere(rule, txn) {
 const CONF = ['low', 'medium', 'high'];
 const minC = (a, b) => (CONF.indexOf(a) <= CONF.indexOf(b) ? a : b);
 function ask(input) {
-  const res = VE.pickCard(input, wallet(), CATX, S.usage, profile());
+  const res = VE.pickCard(input, wallet(), CATX, S.usage, { profile: profile() });
   const amt = res.txn.amountInr, t = today();
   const extra = [];
   for (const r of S.appRules) { // app cashback the user added (e.g. PhonePe 2% up to ₹50)
@@ -157,7 +163,7 @@ function ask(input) {
   const seen = new Set();
   all = all.sort((a, b) => b.netInr - a.netInr).filter((o) => { const k = o.cardId + '|' + o.rail + '|' + (o.appId || o.upiApp || ''); if (seen.has(k)) return false; seen.add(k); return true; });
   const pay = A.date;
-  all = all.map((o) => { const pts = pointsOf(o); const cash = o.cashInr != null ? o.cashInr : pts ? (o.appValue || 0) + (o.offerInr || 0) : o.rewardInr + (o.offerInr || 0); return { ...o, pts, cash, tl: timeline(o, pay) }; });
+  all = all.map((o) => { const pts = pointsOf(o); const cash = o.cashInr != null ? o.cashInr + (o.appValue || 0) + (o.offerInr || 0) : pts ? (o.appValue || 0) + (o.offerInr || 0) : o.rewardInr + (o.offerInr || 0); return { ...o, pts, cash, tl: timeline(o, pay) }; });
   return { txn: res.txn, options: all, raw: res };
 }
 function goalCard() { const g = S.prefs.goal; return g && g.cardId && mine(g.cardId) ? g.cardId : null; }
@@ -170,6 +176,8 @@ function rank(list, lens) {
     const days = (o) => (o.tl.days ?? -1) + (o.tl.sal ? o.tl.sal.count * 0.01 : 0);
     return L.sort((a, b) => ok(b) - ok(a) || days(b) - days(a) || byNet(a, b));
   }
+  if (lens === 'cash' && L.every((o) => o.cashNetInr != null)) return L.sort((a, b) => (b.cashNetInr + (b.appValue || 0) + (b.offerInr || 0)) - (a.cashNetInr + (a.appValue || 0) + (a.offerInr || 0)) || byNet(a, b));
+  if (lens === 'goal' && L.every((o) => o.goalValueInr != null) && S.prefs.goal) return L.sort((a, b) => b.goalValueInr - a.goalValueInr || byNet(a, b));
   if (lens === 'goal') {
     const g = goalCard();
     const gv = (o) => (g && o.cardId === g && o.rewardInr > 0 && o.netInr >= 0 ? 1 : 0);
@@ -292,8 +300,8 @@ function run() {
 function headline(o, lens, r) {
   if (lens === 'time') { const d = o.tl.days; return d == null ? { txt: '—', lbl: 'days to pay', sub: 'Add bill dates in Wallet to see this' } : { txt: String(d), lbl: d === 1 ? 'day to pay' : 'days to pay, interest-free', sub: o.tl.due ? `Due ${fmtD(o.tl.due)}` : '' }; }
   if (lens === 'goal' && o.pts && o.cardId === goalCard()) return { txt: num(o.pts.amount), lbl: esc(o.pts.currency), sub: `towards ${esc(S.prefs.goal.text || 'your goal')}` };
-  const n = Math.max(0, o.netInr);
-  return { txt: '₹' + num(n), lbl: n > 0 ? 'back on this payment' : 'no rewards here', sub: o.pts ? `as ${num(o.pts.amount)} ${esc(o.pts.currency)}` : n > 0 ? 'as cashback' : r.options.length > 1 ? 'Every option earns about the same' : '' };
+  const n = Math.max(0, lens === 'cash' && o.cashNetInr != null ? o.cashNetInr + (o.appValue || 0) + (o.offerInr || 0) : o.netInr);
+  return { txt: '₹' + num(n), lbl: n > 0 ? 'back on this payment' : 'no rewards here', sub: o.pts ? `as ${num(o.pts.amount)} ${esc(o.pts.currency)}${o.valueBasis ? ' · valued ' + esc(o.valueBasis) : ''}` : n > 0 ? 'as cashback' : r.options.length > 1 ? 'Every option earns about the same' : '' };
 }
 function slotHTML(txt) {
   return [...txt].map((ch, i) => (/\d/.test(ch) ? `<span class="reel" data-d="${ch}" style="transition-delay:${i * 90}ms">${[...'0123456789012345678901234567890123456789'.slice(0, 30)].map((x) => `<span>${x}</span>`).join('')}<span>${ch}</span></span>` : `<span class="st">${esc(ch)}</span>`)).join('');
@@ -313,8 +321,12 @@ function howTo(o, txn) {
 function vals(o, compact) {
   const v = [];
   if (o.cash > 0.4) v.push(`<span class="vc cash">${inr(o.cash, 0)} cash</span>`);
-  if (o.pts && o.pts.amount > 0) v.push(`<span class="vc pts">${num(o.pts.amount)} ${esc(compact ? o.pts.currency.replace(/ ?Reward Points|Points/i, ' pts') : o.pts.currency)}${o.pts.cashValueInr != null ? ` ≈ ${inr(o.pts.cashValueInr, 0)}` : ` ≈ ${inr(o.pts.valueInr, 0)} on travel`}</span>`);
-  if (o.costInr > 0.4) v.push(`<span class="vc cost">−${inr(o.costInr, 0)} ${o.forexFeeInr || o.dccFeeInr || o.txnInternational ? 'forex/DCC' : 'fees'}</span>`);
+  if (o.pts && o.pts.amount > 0) v.push(`<span class="vc pts">${num(o.pts.amount)} ${esc(compact ? o.pts.currency.replace(/ ?Reward Points|Points/i, ' pts') : o.pts.currency)}${o.pts.cashValueInr != null ? ` ≈ ${inr(o.pts.cashValueInr, 0)} cash` : ` ≈ ${inr(o.pts.valueInr, 0)}${o.valueBasis ? ' ' + esc(o.valueBasis) : ''}`}</span>`);
+  if (o.valueRangeInr && o.valueRangeInr.high - o.valueRangeInr.low >= 1) v.push(`<span class="vc pts" style="background:rgba(124,200,255,.12);color:var(--days)">worth ${inr(o.valueRangeInr.low + (o.appValue || 0) + (o.offerInr || 0), 0)} to ${inr(o.valueRangeInr.high + (o.appValue || 0) + (o.offerInr || 0), 0)}</span>`);
+  if (o.dccFeeInr > 0.4) v.push(`<span class="vc cost">−${inr(o.dccFeeInr, 0)} DCC</span>`);
+  if (o.forexFeeInr > 0.4) v.push(`<span class="vc cost">−${inr(o.forexFeeInr, 0)} forex</span>`);
+  const other = o.costInr - (o.dccFeeInr || 0) - (o.forexFeeInr || 0);
+  if (other > 0.4) v.push(`<span class="vc cost">−${inr(other, 0)} fees</span>`);
   if (!v.length) v.push('<span class="vc zero">No rewards</span>');
   if (o.tl && o.tl.days != null) v.push(`<span class="vc days">${o.tl.days ? o.tl.days + ' days to pay' : 'Paid today'}</span>`);
   if (goalCard() && o.cardId === goalCard() && o.rewardInr > 0) v.push(`<span class="vc goal">★ Goal card</span>`);
@@ -348,7 +360,7 @@ function renderResult(animate) {
    <div class="save"><span class="slot" id="slot" aria-label="${esc(hd.txt)}">${slotHTML(hd.txt)}</span><span class="lbl">${hd.lbl}</span></div>
    <div class="sm mut">${hd.sub}</div>
    <div class="xs" style="margin-top:6px;color:#cfd3e3">${rangeTxt(r)}</div>
-   <div class="lens" role="tablist" aria-label="Optimise for">${[['money', '💰 Money'], ['time', '⏳ Time'], ['goal', '🎯 Goal']].map(([k, l]) => `<button role="tab" class="${lens === k ? 'on' : ''}" data-lens="${k}">${l}</button>`).join('')}</div>
+   <div class="lens" role="tablist" aria-label="Optimise for">${[['money', '💰 Value'], ['cash', '💵 Cash'], ['time', '⏳ Time'], ['goal', '🎯 Goal']].map(([k, l]) => `<button role="tab" class="${lens === k ? 'on' : ''}" data-lens="${k}">${l}</button>`).join('')}</div>
    <div class="hero">${p.cardId ? cardArt(p.cardId, p.network) : `<div style="width:112px;display:grid;place-items:center">${app ? logo(app) : logo({ name: 'UPI', mono: 'UPI', bg: '#1d2030', ink: '#7cc8ff' })}</div>`}
      <div class="sp"><div class="xs mut">Use</div><div class="t">${esc(p.label)}</div><div class="how">${esc(howTo(p, r.txn))}</div></div></div>
    <div class="vals">${vals(p)}</div>
@@ -383,12 +395,12 @@ function rangeTxt(r) {
   return `Your options here range from <b>${inr(lo, 0)}</b> to <b>${inr(hi, 0)}</b>${pr}`;
 }
 function otherLenses(r, lens, p) {
-  const L = { money: '💰 Most back', time: '⏳ Most days', goal: '🎯 Goal' };
+  const L = { money: '💰 Most value', cash: '💵 Most cash', time: '⏳ Most days', goal: '🎯 Goal' };
   const out = [];
-  for (const k of ['money', 'time', 'goal']) {
+  for (const k of ['money', 'cash', 'time', 'goal']) {
     if (k === lens || (k === 'goal' && !goalCard())) continue;
     const o = rank(r.options, k)[0]; if (!o || o === p || (o.cardId === p.cardId && o.rail === p.rail)) continue;
-    const what = k === 'time' ? (o.tl.days != null ? `${o.tl.days} days to pay` : '') : k === 'goal' ? (o.pts ? `${num(o.pts.amount)} ${esc(o.pts.currency)}` : '') : `${inr(o.netInr, 0)} back`;
+    const what = k === 'cash' ? `${inr(o.cashNetInr ?? o.cash, 0)} cash` : k === 'time' ? (o.tl.days != null ? `${o.tl.days} days to pay` : '') : k === 'goal' ? (o.pts ? `${num(o.pts.amount)} ${esc(o.pts.currency)}` : '') : `${inr(o.netInr, 0)} back`;
     out.push(`<button class="chip" data-lens="${k}" style="min-height:32px;font-size:12.5px">${L[k]}: ${esc(o.label)}${what ? ' · ' + what : ''}</button>`);
   }
   return out.length ? `<div class="chips" style="margin-top:10px">${out.join('')}</div>` : '';
@@ -489,7 +501,7 @@ function openWhy(o) {
   if (o.cash > 0) h += `<div class="ln"><span>Cash back</span><span>${inr(o.cash)}</span></div>`;
   if (o.costInr > 0) h += `<div class="ln"><span>Fees (forex, DCC, surcharge)</span><span>−${inr(o.costInr)}</span></div>`;
   h += `<div class="ln tot"><span>Net value</span><span>${inr(o.netInr)}</span></div></div>`;
-  if (o.pts) h += `<div class="xs mut" style="margin-top:6px">Points shown at their cash value. ${o.pts.cashValueInr == null ? 'These can only be spent on travel, so the ₹ value holds only if you travel.' : 'Bank portals, vouchers or airline transfers can be worth more.'} ${esc(o.pts.note || '')}</div>`;
+  if (o.pts) h += `<div class="xs mut" style="margin-top:6px">Points shown at their cash value. ${o.pts.cashValueInr == null ? 'These can\'t be taken as cash, so the ₹ value holds only if you use them where they\'re meant to go.' : 'Bank portals, vouchers or airline transfers can be worth more.'} ${esc(o.pts.note || '')}</div>`;
   h += `<h2>What Valyou assumed</h2><div class="xs mut" style="margin-bottom:6px">Wrong? Fix it here. It updates every pick.</div><div class="panel">`;
   for (const r of rules) {
     h += `<div class="ln"><span>${esc(r.label || r.rule_id)}</span><span>${r.rate.kind === 'points' ? `${r.rate.value} pts / ₹${r.rate.per_inr} (${r.rate.effective_pct}%)` : r.rate.effective_pct + '%'}</span></div>`;
@@ -502,7 +514,8 @@ function openWhy(o) {
   }
   if (k && o.pts) h += `<label class="f">Value of one ${esc(o.pts.currency)} to you (₹)</label><input type="number" inputmode="decimal" step="0.01" data-ptval="${esc(k.id)}" value="${c?.pointValueInr || k.reward_currency.value_inr || ''}">`;
   if (c && c.id) h += `<div class="grid2"><div><label class="f">Bill (statement) date</label>${daySel('wsd', c.statementDay)}</div><div><label class="f">Payment due date</label>${daySel('wdd', c.dueDay)}</div></div>`;
-  for (const a of o.assumptions || []) h += `<div class="ln"><span>${esc(a.label)}</span><span>${esc(a.value)}${a.source ? ` <span class="xs mut">${esc(a.source)}</span>` : ''}</span></div>`;
+  for (const a of o.assumptions || []) h += `<div class="ln"><span>${esc(a.label)}${a.source ? `<div class="xs mut">${esc(a.source)}</div>` : ''}</span><span>${esc(a.value)}${a.unit && !/₹/.test(String(a.value)) ? ' ' + esc(a.unit) : ''} ${a.confidence ? confDot(a.confidence) : ''}</span></div>`;
+  if (o.routes && o.routes.length > 1) h += `<h2>Ways to use the points</h2><div class="panel">${o.routes.map((rt) => `<div class="ln"><span>${esc(rt.label)}${rt.used ? ' <span class="xs" style="color:var(--pay)">used here</span>' : ''}${rt.note ? `<div class="xs mut">${esc(rt.note)}</div>` : ''}</span><span>${inr(rt.valueInr.low, 0)}${rt.valueInr.high > rt.valueInr.low + 0.5 ? '–' + inr(rt.valueInr.high, 0) : ''}</span></div>`).join('')}</div>`;
   h += `</div>`;
   if (o.warnings.length) h += `<h2>Watch out</h2>${o.warnings.map((w) => `<div class="warn">⚠ ${esc(w)}</div>`).join('')}`;
   h += `<div class="row" style="margin-top:16px"><button class="btn ghost" data-close>Close</button><button class="btn sp" id="whysave">Save and re-check</button></div>`;
@@ -678,7 +691,7 @@ $('#tr').addEventListener('click', (e) => {
 
 // ================================================================ VAULT
 function parseCoupon(text) {
-  if (VE.parseSharedCoupon) try { const r = VE.parseSharedCoupon(text); if (r) return r; } catch (e) {}
+  let eng = null; if (VE.parseSharedCoupon) try { eng = VE.parseSharedCoupon(text); } catch (e) {}
   const t = text.replace(/\s+/g, ' ');
   const code = (t.match(/(?:code|coupon|promo|voucher)\s*(?:code)?\s*[:\-–]?\s*([A-Z0-9][A-Z0-9\-]{3,24})/i) || t.match(/\b([A-Z]{2,}[0-9][A-Z0-9]{2,}|[A-Z0-9]{6,16})\b/) || [])[1];
   const val = (t.match(/(?:₹|rs\.?|inr)\s?([0-9,]+)\s*(?:off|cashback|discount)?/i) || [])[1];
@@ -688,7 +701,9 @@ function parseCoupon(text) {
   if (em) { let s = em[1].replace(/(st|nd|rd|th)\b/, ''); if (/^\d{1,2}[\/\-.]\d{1,2}[\/\-.]\d{2,4}$/.test(s)) { const [d, m, y] = s.split(/[\/\-.]/); s = `${y.length === 2 ? '20' + y : y}-${pad2(m)}-${pad2(d)}`; } else if (!/\d{4}/.test(s)) s += ' ' + new Date().getFullYear(); const d = new Date(s); if (!isNaN(d)) { exp = iso(d); if (exp < today()) { d.setFullYear(d.getFullYear() + 1); exp = iso(d); } } }
   const low = t.toLowerCase(); const m = VE.MERCHANTS.find((x) => x.aliases.some((a) => a.length > 3 && low.includes(a)));
   const app = /google pay|gpay/i.test(t) ? 'gpay' : /phonepe/i.test(t) ? 'phonepe' : /paytm/i.test(t) ? 'paytm' : /cred/i.test(t) ? 'cred' : /\bpop\b/i.test(t) ? 'pop' : '';
-  return { code: code || '', value: val ? +val.replace(/,/g, '') : null, title: val ? `₹${val} off` : pct ? `${pct}% off` : '', minInr: min ? +min.replace(/,/g, '') : null, expires: exp, merchant: m ? m.name : '', app, terms: t.length > 60 ? t.slice(0, 400) : '' };
+  const mine0 = { code: code || '', value: val ? +val.replace(/,/g, '') : null, title: val ? `₹${val} off` : pct ? `${pct}% off` : '', minInr: min ? +min.replace(/,/g, '') : null, expires: exp, merchant: m ? m.name : '', app, terms: t.length > 60 ? t.slice(0, 400) : '' };
+  if (eng) { const e = eng; return { ...mine0, code: e.code || mine0.code, value: e.valueInr ?? e.value ?? mine0.value, minInr: e.minOrderInr ?? e.minInr ?? mine0.minInr, expires: e.expiresOn || e.expiry || e.expires || mine0.expires, merchant: e.merchant || mine0.merchant, terms: e.terms || mine0.terms }; }
+  return mine0;
 }
 function renderVault() {
   const scr = S.coupons.filter((c) => c.kind === 'scratch');
@@ -787,7 +802,7 @@ function renderWal(dealt) {
   h += `<label class="row sm" style="margin-top:10px;min-height:40px"><input type="checkbox" id="bankupi" ${S.bankUpi !== false ? 'checked' : ''} style="width:20px;height:20px;accent-color:var(--wal)"> I can pay by UPI from a bank account</label>`;
   const p = S.prefs;
   h += `<h2>How Valyou decides</h2><button class="panel" data-prefs style="width:100%;text-align:left;display:block">
-    <div class="ln"><span>What matters most</span><span>${{ money: '💰 Money back', time: '⏳ Time to pay', goal: '🎯 A goal' }[p.motive] || '💰 Money back'}</span></div>
+    <div class="ln"><span>What matters most</span><span>${{ money: '💰 Most value', cash: '💵 Cash only', time: '⏳ Time to pay', goal: '🎯 A goal' }[p.motive] || '💰 Most value'}</span></div>
     <div class="ln"><span>Salary day</span><span>${p.salaryDay ? ord(p.salaryDay) + ' of the month' : 'Not set'}</span></div>
     <div class="ln"><span>Goal</span><span>${p.goal && p.goal.text ? esc(p.goal.text) + (p.goal.cardId ? ' · ' + esc(cardName(p.goal.cardId)) : '') : 'None'}</span></div></button>`;
   if (S.recent && S.recent.length) h += `<details class="panel" style="margin-top:12px"><summary>Logged payments <span class="mut xs">${S.recent.length}</span></summary>${S.recent.slice(0, 20).map((r) => `<div class="ln"><span>${esc(r.where)}<div class="xs mut">${new Date(r.at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })} · ${esc(r.label)}</div></span><span>${inr(r.amt, 0)}<div class="xs" style="color:var(--cash)">${r.net > 0 ? '+' + inr(r.net, 0) : ''}</div></span></div>`).join('')}</details>`;
@@ -815,7 +830,7 @@ function loadDemo() {
   const d = VD.DEMO;
   S.cards = clone(d.cards); S.apps = clone(d.apps); S.prefs = { ...S.prefs, ...d.prefs };
   S.coupons = d.coupons.map((c) => ({ id: uid(), used: false, ...c, expires: c.expiresIn != null ? addDays(today(), c.expiresIn) : null }));
-  S.appRules = [{ id: uid(), seed: 'pop-bank', app: 'pop', label: '2 coins per ₹100 on bank UPI', kind: 'pct', value: 0.2, max: 5, min: 0, rail: 'bank', where: '', until: '', later: 0, conf: 'medium' }];
+  S.appRules = [];
   S.demo = true; S.setupDone = true; save();
 }
 function openCard(id) {
@@ -900,7 +915,6 @@ function openApps(onboard) {
     if (w) { const [id, m] = w.dataset.why.split('|'); const l = sel.get(id); l.includes(m) ? l.splice(l.indexOf(m), 1) : l.push(m); w.classList.toggle('on'); }
     if (e.target.id === 'apok') {
       S.apps = [...sel].map(([id, why]) => ({ id, why }));
-      if (hasApp('pop') && !S.appRules.some((r) => r.seed === 'pop-bank')) S.appRules.push({ id: uid(), seed: 'pop-bank', app: 'pop', label: '2 coins per ₹100 on bank UPI', kind: 'pct', value: 0.2, max: 5, min: 0, rail: 'bank', where: '', until: '', later: 0, conf: 'medium' });
       save(); $('#sheetin').onclick = null; closeSheet(); if (onboard) openPrefs(true); else renderWal();
     }
   };
@@ -925,13 +939,13 @@ function openAppDetail(id) {
   };
 }
 const INTERESTS = [['cashback', '💸 Cashback'], ['points', '🪙 Points & coins'], ['travel', '✈️ Travel & lounges'], ['time', '⏳ More days to pay'], ['coupons', '🎟️ Coupons & scratch cards'], ['simple', '⚡ Keep it simple']];
-function inferMotive(ints, hasGoal) { if (ints.includes('time') && !ints.includes('cashback')) return 'time'; if ((ints.includes('travel') || ints.includes('points')) && hasGoal) return 'goal'; return 'money'; }
+function inferMotive(ints, hasGoal) { if (ints.includes('time') && !ints.includes('cashback')) return 'time'; if (ints.includes('cashback') && !ints.includes('points') && !ints.includes('travel')) return 'cash'; if ((ints.includes('travel') || ints.includes('points')) && hasGoal) return 'goal'; return 'money'; }
 function openPrefs(onboard) {
   const p = S.prefs; const g = p.goal || {};
   openSheet(`${onboard ? '<div class="steps"><i class="on"></i><i class="on"></i><i class="on"></i></div>' : ''}<h2 style="margin-top:0">What do you love getting?</h2><div class="sm mut">Pick all that apply. Valyou sets your default from this and still shows the other options.</div>
    <div class="wrap" style="margin:10px 0 4px">${INTERESTS.map(([k, l]) => `<button class="chip ${(p.interests || []).includes(k) ? 'on' : ''}" data-int="${k}">${l}</button>`).join('')}</div>
    <h2>Default mode</h2>
-   <div class="list">${[['money', '💰', 'Money back', 'Most cashback and points value on each payment'], ['time', '⏳', 'Time to pay', 'Most interest-free days, as long as it costs little'], ['goal', '🎯', 'A goal', 'Pile points into one card for something big, like a trip']].map(([k, i, t, s]) => `<button class="it ${p.motive === k ? 'on' : ''}" data-mot="${k}"><span class="tick ${p.motive === k ? 'on' : ''}">${p.motive === k ? '✓' : ''}</span><span class="sp"><b>${i} ${t}</b><div class="xs mut">${s}</div></span></button>`).join('')}</div>
+   <div class="list">${[['money', '💰', 'Most value', 'Cashback plus points at their redemption value'], ['cash', '💵', 'Cash only', 'Only money that lands as cash counts'], ['time', '⏳', 'Time to pay', 'Most interest-free days, as long as it costs little'], ['goal', '🎯', 'A goal', 'Pile points into one card for something big, like a trip']].map(([k, i, t, s]) => `<button class="it ${p.motive === k ? 'on' : ''}" data-mot="${k}"><span class="tick ${p.motive === k ? 'on' : ''}">${p.motive === k ? '✓' : ''}</span><span class="sp"><b>${i} ${t}</b><div class="xs mut">${s}</div></span></button>`).join('')}</div>
    <div id="goalbox" ${p.motive === 'goal' || g.text ? '' : 'hidden'}><label class="f">Your goal</label><input type="text" id="gt" value="${esc(g.text || '')}" placeholder="Georgia trip in February">
     <div class="grid2"><div><label class="f">Card to build up</label><select id="gc"><option value="">Choose</option>${S.cards.filter((c) => card(c.id)?.card_type !== 'cashback' && card(c.id)?.card_type !== 'debit').map((c) => `<option value="${c.id}" ${g.cardId === c.id ? 'selected' : ''}>${esc(cardName(c.id))}</option>`).join('')}</select></div><div><label class="f">Points you need</label><input type="number" id="gn" value="${g.target || ''}" inputmode="numeric"></div></div></div>
    <label class="f">Salary day</label><select id="sal"><option value="">Skip</option>${Array.from({ length: 31 }, (_, d) => `<option value="${d + 1}" ${p.salaryDay === d + 1 ? 'selected' : ''}>${ord(d + 1)} of the month</option>`).join('')}</select>

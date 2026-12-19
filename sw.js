@@ -1,5 +1,5 @@
 // Valyou service worker: offline app shell + Android share target.
-const V = 'valyou-v2';
+const V = 'valyou-v3';
 const SHELL = ['./', './index.html', './app.js', './data.js', './ve.js', './catalogue.json', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (e) => {
