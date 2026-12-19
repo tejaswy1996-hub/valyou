@@ -399,3 +399,9 @@ test('treasures: balances by route, milestones, unscratched coupons, things to c
   assert.ok(t.reminders.some((r) => /₹15,000 more on Sapphiro/.test(r)));
   assert.ok(t.toConfirm.length > 0);
 });
+
+test('cash-like currencies on other wallets: Amazon Pay balance and Millennia CashPoints count as cash', () => {
+  const w = { cards: [{ card_id: 'icici-amazon-pay' }, { card_id: 'hdfc-millennia' }] };
+  const r = pickCard({ amountInr: 1000, merchant: 'Amazon', accepts: { card: true, upi: false }, date: DATE }, w, catalogue);
+  for (const o of r.options) assert.ok(o.points == null || o.points.cashValueInr != null, o.label);
+});

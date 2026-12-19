@@ -112,6 +112,27 @@ export const REDEMPTION_ROUTES: Record<string, RouteDef[]> = {
   ],
 };
 
+// Other cards whose currency works the same way.
+for (const id of ['icici-coral', 'icici-rubyx', 'icici-platinum', 'icici-hpcl-super-saver']) REDEMPTION_ROUTES[id] = REDEMPTION_ROUTES['icici-sapphiro'];
+REDEMPTION_ROUTES['hdfc-millennia'] = [
+  { id: 'statement', basis: 'as statement credit', label: 'Statement credit (1 CashPoint = ₹1, min 500)', inrPerUnit: [1, 1], cashLike: true, confidence: 'high' },
+  { id: 'smartbuy', basis: 'on SmartBuy', label: 'SmartBuy travel / airmiles', inrPerUnit: [0.3, 0.3], cashLike: false, travel: true, confidence: 'medium' },
+];
+REDEMPTION_ROUTES['icici-amazon-pay'] = [
+  {
+    id: 'amazon_pay_balance',
+    basis: 'as Amazon Pay balance',
+    label: 'Amazon Pay balance (₹1 each)',
+    inrPerUnit: [1, 1],
+    cashLike: true,
+    confidence: 'high',
+    note: 'Spendable on Amazon and Amazon Pay merchants; not withdrawable to a bank',
+  },
+];
+REDEMPTION_ROUTES['hdfc-pixel-play'] = [
+  { id: 'payzapp', basis: 'as PayZapp balance', label: 'PayZapp balance (₹1 each)', inrPerUnit: [1, 1], cashLike: true, confidence: 'medium' },
+];
+
 /** POP app coins (also earned on bank-account UPI through POP) use POP's routes. */
 export const POP_ROUTES_ID = 'yes-pop-club';
 
