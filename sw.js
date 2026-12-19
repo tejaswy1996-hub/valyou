@@ -1,6 +1,6 @@
 // Valyou service worker: offline app shell + Android share target.
-const V = 'valyou-v1';
-const SHELL = ['./', './index.html', './ve.js', './catalogue.json', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+const V = 'valyou-v3';
+const SHELL = ['./', './index.html', './app.js', './data.js', './ve.js', './catalogue.json', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(V).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
