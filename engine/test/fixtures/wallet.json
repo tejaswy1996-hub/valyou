@@ -1,0 +1,141 @@
+{
+  "user": "sample",
+  "generated": "2026-12-13",
+  "cards": [
+    {
+      "card_id": "sbi-cashback",
+      "variant": "Visa",
+      "holder": "owner (primary)"
+    },
+    {
+      "card_id": "icici-sapphiro",
+      "variant": "Mastercard + American Express pair",
+      "holder": "owner (primary)"
+    },
+    {
+      "card_id": "federal-scapia",
+      "variant": "Visa + RuPay",
+      "holder": "owner (primary); spouse has an add-on"
+    },
+    {
+      "card_id": "sib-onecard",
+      "variant": "Visa",
+      "holder": "owner (primary)"
+    },
+    {
+      "card_id": "yes-pop-club",
+      "variant": "RuPay",
+      "holder": "owner (primary)"
+    },
+    {
+      "card_id": "icici-debit-card",
+      "variant": "unknown variant",
+      "holder": "owner (primary)"
+    },
+    {
+      "card_id": "union-platinum-debit",
+      "variant": "assumed Platinum",
+      "holder": "owner (primary)"
+    }
+  ],
+  "routing": [
+    {
+      "situation": "Online shopping (most sites)",
+      "pick": "SBI Cashback",
+      "why": "5% cashback to statement, until ₹2,000 cashback (₹40,000 spend) in the cycle",
+      "backup": "Scapia Visa 2% in travel coins",
+      "confidence": "high"
+    },
+    {
+      "situation": "Online, after SBI cap is used up",
+      "pick": "Scapia Visa",
+      "why": "2% in travel coins",
+      "backup": "POP-CLUB 10 coins/₹100 ≈ 1% as cashback",
+      "confidence": "medium"
+    },
+    {
+      "situation": "Shop / restaurant card swipe or tap",
+      "pick": "Scapia Visa",
+      "why": "2% in travel coins beats SBI Cashback's 1% cash, if you travel with Scapia",
+      "backup": "SBI Cashback 1% cash",
+      "confidence": "high"
+    },
+    {
+      "situation": "Shop QR (UPI), ₹500 or more",
+      "pick": "Scapia RuPay on UPI",
+      "why": "5 coins/₹100 ≈ 1%",
+      "backup": "POP-CLUB via POP app",
+      "confidence": "high"
+    },
+    {
+      "situation": "Shop QR (UPI), under ₹500",
+      "pick": "POP-CLUB via POP app",
+      "why": "Scapia RuPay earns nothing below ₹500",
+      "backup": "Bank UPI",
+      "confidence": "medium"
+    },
+    {
+      "situation": "Travel bookings",
+      "pick": "Scapia app with Scapia card",
+      "why": "20 coins/₹100 ≈ 4%",
+      "backup": "SBI Cashback 5% if booked on a website",
+      "confidence": "high"
+    },
+    {
+      "situation": "Foreign-currency website (online)",
+      "pick": "SBI Cashback, until its online cap",
+      "why": "SBI's terms don't exclude foreign spends, so 5% minus 3.5% + GST markup ≈ +0.9%",
+      "backup": "Scapia Visa (0% markup, no coins)",
+      "confidence": "medium"
+    },
+    {
+      "situation": "Paying abroad in a shop",
+      "pick": "Scapia Visa",
+      "why": "0% markup. Every other card loses 2–3% after markup",
+      "backup": "OneCard (1% markup)",
+      "confidence": "high"
+    },
+    {
+      "situation": "Electricity, mobile, broadband bills",
+      "pick": "Scapia Visa",
+      "why": "Still earns 2% on the first ₹20,000 of bills a month. SBI Cashback (utilities and telecom, per SBI's terms), OneCard and POP-CLUB earn nothing on bills",
+      "backup": "Sapphiro 1 pt/₹100",
+      "confidence": "medium"
+    },
+    {
+      "situation": "Insurance premium",
+      "pick": "Sapphiro",
+      "why": "1 pt/₹100; most other cards in the wallet exclude insurance",
+      "backup": "Bank transfer",
+      "confidence": "medium"
+    },
+    {
+      "situation": "Fuel",
+      "pick": "SBI Cashback (for surcharge waiver)",
+      "why": "No card earns on fuel; SBI waives the 1% surcharge on ₹500–₹3,000 fills (max ₹100/cycle)",
+      "backup": "Bank UPI",
+      "confidence": "medium"
+    },
+    {
+      "situation": "Rent, education, wallet loads",
+      "pick": "Bank UPI / net banking",
+      "why": "No card rewards, and cards add 1% fees",
+      "backup": "—",
+      "confidence": "high"
+    },
+    {
+      "situation": "Push Sapphiro towards milestones",
+      "pick": "Sapphiro",
+      "why": "Only if near ₹4L/yr (4,000 pts) or ₹75k/quarter for domestic lounges; otherwise 2 pts/₹100 ≈ 0.5% is weak",
+      "backup": "—",
+      "confidence": "medium"
+    },
+    {
+      "situation": "Paying a person",
+      "pick": "Bank UPI (any app)",
+      "why": "Credit-card UPI doesn't work for person-to-person payments",
+      "backup": "—",
+      "confidence": "high"
+    }
+  ]
+}
