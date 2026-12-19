@@ -1,5 +1,5 @@
 // Valyou service worker: offline app shell + Android share target.
-const V = 'valyou-v3';
+const V = 'valyou-v4';
 const SHELL = ['./', './index.html', './app.js', './data.js', './ve.js', './catalogue.json', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (e) => {
@@ -32,12 +32,16 @@ self.addEventListener('fetch', (e) => {
     return;
   }
   if (e.request.method !== 'GET' || url.origin !== self.location.origin) return;
-  // Stale-while-revalidate: instant from cache, refreshed in the background.
+  // Network first, so a new version shows on the next open; the cache keeps it working offline.
   e.respondWith((async () => {
     const c = await caches.open(V);
     const key = url.pathname.endsWith('/') ? './' : e.request;
-    const hit = await c.match(key, { ignoreSearch: true });
-    const net = fetch(e.request).then((r) => { if (r.ok) c.put(key, r.clone()); return r; }).catch(() => hit);
-    return hit || net;
+    try {
+      const r = await fetch(e.request, { cache: 'no-cache' });
+      if (r.ok) c.put(key, r.clone());
+      return r;
+    } catch (err) {
+      return (await c.match(key, { ignoreSearch: true })) || Response.error();
+    }
   })());
 });

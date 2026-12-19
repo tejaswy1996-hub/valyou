@@ -1000,7 +1000,11 @@ async function takeShare() {
 let instEvt = null;
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); instEvt = e; $('#b-inst').hidden = false; });
 $('#b-inst').onclick = async () => { if (!instEvt) return; instEvt.prompt(); await instEvt.userChoice; instEvt = null; $('#b-inst').hidden = true; };
-if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch((e) => console.warn(e));
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  const hadSW = !!navigator.serviceWorker.controller; let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadSW && !reloaded) { reloaded = true; location.reload(); } }); // a new version took over: show it now
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((r) => r.update()).catch((e) => console.warn(e));
+}
 const TABIDS = ['pay', 'tr', 'vault', 'wal'];
 fetch('catalogue.json').then((r) => r.json()).then((c) => {
   CAT = c; rebuildCat();
