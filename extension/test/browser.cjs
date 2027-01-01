@@ -17,6 +17,8 @@ const path = require('node:path'), fs = require('node:fs'), os = require('node:o
       return r.abort();
     });
     const sw = ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker');
+    // Installing opens the wallet page by itself. Let that finish, or it can land in the tab under test.
+    for (let i = 0; i < 50 && !ctx.pages().some((p) => p.url().endsWith('/options.html')); i++) await new Promise((r) => setTimeout(r, 100));
     const page = await ctx.newPage(); const errors = [];
     page.on('pageerror', (e) => errors.push(String(e))); page.on('console', (m) => { if (/valyou/i.test(m.text())) errors.push(m.text()); });
     const panel = page.locator('#valyou-panel');
