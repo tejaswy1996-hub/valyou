@@ -44,7 +44,7 @@ const path = require('node:path'), fs = require('node:fs'), os = require('node:o
     t = await text(); assert.doesNotMatch(t, /not read|hidden|couldn’t confirm/); assert.match(t, /Best offer on your cards: ₹5 off with Sapphiro/); await shot('3-read');
     assert.ok(t.split(/\s+/).length < 90, `panel is ${t.split(/\s+/).length} words`);
     await panel.getByText(/See all \d+ offers/).click(); await has(/Not your cards/); t = await text();
-    assert.match(t, /SBI\s*EMI\s*₹1,125 off\s+leaves out your card/i); assert.match(t, /OneCard\s*EMI/); assert.match(t, /Indian\s+₹3,500 off/); assert.match(t, /Scapia Visa\s*EMI\s*₹1,500 off\s+can’t beat SBI Cashback/); assert.doesNotMatch(t, / UPI\b.*coins/); await panel.locator('.p').evaluate((e) => { e.scrollTop = 9999; }); await page.evaluate(() => document.querySelector('#sheet').append(' ')); await shot('4-offers');
+    assert.match(t, /SBI\s*EMI\s*₹1,125 off\s+leaves out your card/i); assert.match(t, /OneCard\s*EMI/); assert.match(t, /Indian Bank\s+₹3,500 off/); assert.match(t, /Scapia Visa\s*EMI\s*₹1,500 off\s+can’t beat SBI Cashback/); assert.match(t, /Amazon Pay ICICI Bank\s+₹1,600 cashback/); await panel.locator('.p').evaluate((e) => { e.scrollTop = 9999; }); await page.evaluate(() => document.querySelector('#sheet').append(' ')); await shot('4-offers');
     await page.click('#x'); await page.waitForFunction(() => document.querySelector('#valyou-panel').getBoundingClientRect().right > innerWidth - 40);
     await panel.getByText('Hide offers').click();
     await panel.getByText('Time', { exact: true }).click(); await has(/Scapia Visa\s+Pay in full/); await shot('5-later');

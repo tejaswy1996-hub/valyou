@@ -119,7 +119,7 @@ const shown = r.offerRows[0]?.kind;
 
   const rs = (n) => inr(Math.round(n)); // whole rupees everywhere: paise add noise, not meaning
   const how = (w) => (w.kind === 'emi' ? `${rs(w.monthly)} × ${w.months} months` : w.kind === 'netbanking' ? 'From your bank account' : 'Pay in full');
-  const shortCard = (t) => t.replace(/\s*-\s*EMI$/i, '').replace(/\s*\b(credit )?cards?$/i, '').replace(/\bBank$/i, '').trim();
+  const shortCard = (t) => t.replace(/\s*-\s*EMI$/i, '').replace(/\s*\b(credit )?cards?$/i, '').trim();
   const small = (...k) => h('p', { class: 'sub' }, ...k);
   const link = (t, on) => h('button', { class: 'ln', onclick: on }, t);
 
@@ -190,12 +190,12 @@ const shown = r.offerRows[0]?.kind;
   }
 
   function offerList(c) {
-    const row = (name, emi, save, text) => h('li', {}, h('span', {}, name, emi ? h('i', {}, 'EMI') : null), h('span', { class: 'n' }, save ? `${rs(save)} off` : 'no discount'), text ? h('small', {}, text) : null);
+    const row = (name, emi, save, text, back) => h('li', {}, h('span', {}, name, emi ? h('i', {}, 'EMI') : null), h('span', { class: 'n' }, save ? `${rs(save)} ${back ? 'cashback' : 'off'}` : 'no discount'), text ? h('small', {}, text) : null);
     return h('div', { class: 'list' },
       h('h3', {}, c.mine.length ? 'On your cards' : 'None are on your cards'),
       c.mine.length ? h('ul', {}, c.mine.map((m) => row(m.name, m.emi, m.save, m.text))) : null,
       c.others.length ? h('h3', {}, 'Not your cards') : null,
-      c.others.length ? h('ul', { class: 'dim' }, [...c.others].sort((a, b) => (b.save || 0) - (a.save || 0)).map((o) => row(shortCard(o.cardText), o.kind === 'emi', o.save))) : null);
+      c.others.length ? h('ul', { class: 'dim' }, [...c.others].sort((a, b) => (b.save || 0) - (a.save || 0)).map((o) => row(shortCard(o.cardText), o.kind === 'emi', o.save, null, o.cashback))) : null);
   }
 
   function body() {
