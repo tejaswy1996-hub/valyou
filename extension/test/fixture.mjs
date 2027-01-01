@@ -44,3 +44,9 @@ export const SAMPLE = {
     { id: 'yes-pop-club', networks: ['RuPay'], statementDay: 14, dueDay: 3 },
   ], salaryDay: 28, used: {},
 };
+
+export const FILE = {
+  creditCards: [...SAMPLE.cards, { id: 'icici-debit-card', statementDay: 5 }], debitCards: [{ id: 'union-platinum-debit' }],
+  bankAccounts: [{ id: 'sav', name: 'My savings' }],
+  upiApps: [{ id: 'gpay', linked: ['sav', 'yes-pop-club'] }, { id: 'pop', linked: ['sav', 'yes-pop-club', 'sbi-cashback'] }],
+};

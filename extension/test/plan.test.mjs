@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { SAMPLE } from './fixture.mjs';
+import { SAMPLE, FILE } from './fixture.mjs';
 
 const dir = new URL('../dist/valyou-extension/', import.meta.url);
 const ctx = vm.createContext({ URL, Intl, Date, console });
@@ -64,4 +64,23 @@ test('offers worked out for another option are spotted', () => {
   assert.equal(R.offersFor(rows, 36990).state, 'match');
   const full = R.parseOfferRows(R.toLines('Save ₹1,849.50 as cashback\nAmazon Pay ICICI Bank Credit Card\nDetails\nSave ₹50\nHDFC Credit Card'));
   assert.equal(R.offersFor(full, 31990, [34490, 36990]).price, 36990);
+});
+
+test('wallet file: groups, UPI links, and only linkable cards on UPI', () => {
+  const s = P.settingsFrom(FILE, CAT);
+  assert.equal(s.cards.length, 7);
+  assert.equal(s.cards.find((c) => c.id === 'icici-debit-card').statementDay, null, 'a debit card has no bill date, whichever list it is in');
+  assert.deepEqual(plain(s.upiApps[1].linked), ['sav', 'yes-pop-club'], 'SBI Cashback is Visa, so it cannot be on UPI');
+  const p = P.build(ac(), s, CAT, '2026-12-31');
+  const upi = p.ways.filter((w) => w.kind === 'upi');
+  assert.deepEqual(plain(upi.map((w) => w.label)).sort(), ['My savings on Google Pay UPI', 'My savings on POP UPI', 'POP-CLUB on Google Pay UPI', 'POP-CLUB on POP UPI']);
+  const coins = (l) => upi.find((w) => w.label === l).back?.amount;
+  assert.equal(Math.round(coins('POP-CLUB on POP UPI')), 3099); assert.equal(Math.round(coins('POP-CLUB on Google Pay UPI')), 600);
+  assert.equal(p.picks.value.cardId, 'sbi-cashback');
+  assert.ok(!p.undated.some((l) => /debit/i.test(l)));
+});
+test('an unconfirmed UPI route is never the pick', () => {
+  const s = P.settingsFrom({ creditCards: [SAMPLE.cards[4]], upiApps: [{ id: 'pop', linked: ['yes-pop-club'] }] }, CAT);
+  const p = P.build(ac(), s, CAT, '2026-12-31');
+  assert.equal(p.ways[0].kind, 'upi'); assert.equal(p.picks.value.kind, 'full');
 });

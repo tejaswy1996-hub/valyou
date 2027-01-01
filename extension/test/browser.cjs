@@ -3,7 +3,7 @@ const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
 const path = require('node:path'), fs = require('node:fs'), os = require('node:os');
 (async () => {
-  const { productPage, checkoutPage, SAMPLE } = await import('./fixture.mjs');
+  const { productPage, checkoutPage, FILE } = await import('./fixture.mjs');
   const ext = path.join(__dirname, '..', 'dist', 'valyou-extension');
   const shots = process.argv[2];
   const ctx = await chromium.launchPersistentContext(fs.mkdtempSync(path.join(os.tmpdir(), 'valyou-')), { channel: 'chromium', headless: true, viewport: { width: 1360, height: 860 }, deviceScaleFactor: shots ? 2 : 1, args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`] });
@@ -28,8 +28,8 @@ const path = require('node:path'), fs = require('node:fs'), os = require('node:o
     await go(); await has(/Add the cards you have/);
     // Settings page: load a wallet file, check it is kept.
     const id = new URL(sw.url()).host; const op = await ctx.newPage(); await op.goto(`chrome-extension://${id}/options.html`);
-    await op.setInputFiles('#file', { name: 'w.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(SAMPLE)) });
-    await op.getByText('Loaded 5 cards.').waitFor(); if (shots) await op.screenshot({ path: path.join(shots, 'settings.png') });
+    await op.setInputFiles('#file', { name: 'w.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(process.env.WALLET ? JSON.parse(fs.readFileSync(process.env.WALLET)) : FILE)) });
+    await op.getByText('Loaded 7 cards').waitFor(); await op.getByText('Credit cards (5)').waitFor(); await op.getByText('Debit cards (2)').waitFor(); await op.getByText('Added in POP').waitFor(); await op.reload(); await op.getByText('Debit cards (2)').waitFor(); assert.equal(await op.locator('#upi article input:checked').count(), 4); if (shots) await op.screenshot({ fullPage: true, path: path.join(shots, 'settings.png') });
 
     const d = new Date(Date.now() + 5.5 * 36e5), today = `${d.getUTCDate()} ${d.toLocaleString('en', { month: 'long', timeZone: 'UTC' })} ${d.getUTCFullYear()}`;
     await go({ expires: today }); await has(/SBI Cashback, in full/); await has(/It ends tonight/); await has(/Click Apply Coupon/);
@@ -40,7 +40,7 @@ const path = require('node:path'), fs = require('node:fs'), os = require('node:o
     await page.click('#t-emi'); await page.waitForTimeout(1500);
     t = await text(); assert.doesNotMatch(t, /could change|tab too|couldn’t confirm/); 
     await panel.getByText('Other ways and offers').click(); await has(/Offers not used/); t = await text();
-    assert.match(t, /SBI Credit Card: ₹1,125 off on EMI\s+Your CASHBACK SBI Card is usually left out/i); assert.match(t, /OneCard, ₹4,998/); await panel.locator('.p').evaluate((e) => { e.scrollTop = e.scrollHeight; }); await shot('2-offers');
+    assert.match(t, /SBI Credit Card: ₹1,125 off on EMI\s+Your CASHBACK SBI Card is usually left out/i); assert.match(t, /OneCard, ₹4,998/); assert.match(t, /POP-CLUB on POP UPI/); await panel.locator('.p').evaluate((e) => { e.scrollTop = e.scrollHeight; }); await shot('2-offers');
     await panel.getByText('Time', { exact: true }).click(); await has(/Scapia Visa, in full/); await shot('3-later');
     await panel.getByText('Pay in parts').click(); await has(/× 6 months/); await shot('4-parts');
     // A stale offers list for another option.

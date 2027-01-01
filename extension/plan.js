@@ -19,6 +19,37 @@ globalThis.ValyouPlan = (() => {
     };
   }
 
+  const UPI_APPS = [
+    { id: 'gpay', name: 'Google Pay' }, { id: 'pop', name: 'POP' }, { id: 'phonepe', name: 'PhonePe' }, { id: 'paytm', name: 'Paytm' },
+    { id: 'cred', name: 'CRED' }, { id: 'navi', name: 'Navi' }, { id: 'amazonpay', name: 'Amazon Pay' }, { id: 'bhim', name: 'BHIM' },
+  ];
+
+  /**
+   * A Valyou wallet file, a backup from the Valyou app, or an older card list → the extension's settings.
+   * Credit or debit is always taken from the catalogue, so a card in the wrong list still lands in the right group.
+   */
+  function settingsFrom(j, cat) {
+    const byId = new Map(cat.cards.map((c) => [c.id, c]));
+    const day = (v) => { const n = Math.round(+v); return n >= 1 && n <= 31 ? n : null; };
+    const list = (x) => (Array.isArray(x) ? x : []);
+    const seen = new Set();
+    const cards = [...list(j.creditCards), ...list(j.debitCards), ...list(j.cards)].map((c) => {
+      const id = c.id || c.card_id, k = byId.get(id);
+      if (!k || seen.has(id)) return null;
+      seen.add(id);
+      const nets = (c.networks || k.networks.filter((n) => new RegExp(n, 'i').test(c.variant || ''))).filter((n) => k.networks.includes(n));
+      const debit = k.card_type === 'debit';
+      return { id, networks: nets.length || debit ? nets : [k.networks[0]], statementDay: debit ? null : day(c.statementDay), dueDay: debit ? null : day(c.dueDay) };
+    }).filter(Boolean);
+    const bankAccounts = list(j.bankAccounts).filter((b) => b && b.id && b.name).map((b) => ({ id: String(b.id), name: String(b.name).slice(0, 40) }));
+    const linkable = new Set([...bankAccounts.map((b) => b.id), ...cards.filter((c) => canLink(c, cat)).map((c) => c.id)]);
+    const upiApps = list(j.upiApps || j.apps).map((a) => (typeof a === 'string' ? { id: a } : a)).filter((a) => UPI_APPS.some((u) => u.id === a.id))
+      .map((a) => ({ id: a.id, linked: list(a.linked).filter((x) => linkable.has(x)) }));
+    return { cards, bankAccounts, upiApps, salaryDay: day(j.salaryDay ?? j.prefs?.salaryDay), used: {} };
+  }
+  /** Only RuPay credit cards can be added to a UPI app. */
+  const canLink = (c, cat) => c.networks.includes('RuPay') && cat.cards.find((k) => k.id === c.id)?.card_type !== 'debit';
+
   /** The cashback limit that matters for online spending on this card, if it has one in rupees or points. */
   function onlineCap(card) {
     const r = card.rules.find((x) => x.cap && typeof x.cap.amount === 'number' && x.cap.unit !== 'spend_inr' && /online|all|amazon|partner/i.test(`${x.label} ${(x.applies_to.values || []).join(' ')}`));
@@ -68,6 +99,24 @@ globalThis.ValyouPlan = (() => {
     const ways = [], rejected = [], unranked = [], missed = [];
     for (const wc of wallet.cards) { const o = payFull(wc, due); if (o) ways.push(wayFull(wc, o, 0, null)); }
 
+    // UPI: only the apps the user has, with what is linked in each. Whether Amazon takes a credit card on UPI from
+    // another app is not confirmed, so these are listed but never the pick.
+    for (const app of settings.upiApps || []) {
+      const appName = UPI_APPS.find((u) => u.id === app.id).name;
+      const engineApp = app.id === 'pop' ? 'POP app' : undefined;
+      for (const link of app.linked || []) {
+        const acc = (settings.bankAccounts || []).find((b) => b.id === link), wc = wallet.cards.find((c) => c.card_id === link);
+        if (!acc && !(wc && canLink({ id: link, networks: wc.networks }, cat))) continue;
+        const w = acc ? { cards: [], bankUpi: true, upiApps: [app.id] } : { cards: [{ ...wc, networks: ['RuPay'] }], bankUpi: false, upiApps: [app.id] };
+        let o = null;
+        try { const os = VE.pickCard({ amountInr: due, merchant: 'Amazon', date, accepts: { card: false, upi: true } }, w, cat, usage, { profile }).options; o = os.find((x) => x.upiApp === engineApp) || os.find((x) => !x.upiApp); } catch (e) { /* not possible here */ }
+        if (!o) continue;
+        const bonus = o.milestones.filter((m) => m.crossesNow && m.benefitValueInr).reduce((t, m) => t + m.benefitValueInr, 0);
+        const c = wc || { card_id: link };
+        ways.push({ ...wayFull(c, o, 0, null), kind: 'upi', label: `${acc ? acc.name : o.label.replace(/ on UPI.*/, '')} on ${appName} UPI`, bonus });
+      }
+    }
+
     for (const of of offers) {
       const matches = VE.matchOfferToWallet(of.cardText, wallet, cat).filter((m) => m.match !== 'none');
       const ok = matches.filter((m) => m.eligible);
@@ -107,7 +156,7 @@ globalThis.ValyouPlan = (() => {
     const dated = full.filter((w) => w.credit && w.datesKnown);
     const later = [...dated].sort((a, b) => b.freeDays - a.freeDays || byReal(a, b));
     const parts = ways.filter((w) => w.kind === 'emi');
-    const value = ways[0] || null;
+    const value = ways.find((w) => w.kind !== 'upi') || null;
 
     // Would paying just after the next bill date be better? Only worth saying when it is a few days away.
     let wait = null;
@@ -130,5 +179,5 @@ globalThis.ValyouPlan = (() => {
     };
   }
 
-  return { build, walletOf, onlineCap, usedNow, inr, fmtDate, todayIst };
+  return { build, settingsFrom, canLink, UPI_APPS, walletOf, onlineCap, usedNow, inr, fmtDate, todayIst };
 })();

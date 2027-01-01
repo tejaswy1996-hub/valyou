@@ -102,7 +102,7 @@
 
   function wayLine(w) {
     if (w.kind === 'emi') return `${w.label}, ${abt(w.monthly)} × ${w.months} months`;
-    return `${w.label}, in full`;
+    return w.kind === 'upi' ? w.label : `${w.label}, in full`;
   }
   const abt = (n) => inr(Math.round(n)); // estimates are shown to the rupee
   const costText = (w) => (w.kind === 'emi' || w.back?.type === 'points' ? `About ${abt(w.real)}` : inr(w.real));
@@ -128,7 +128,7 @@
       return w === v ? 'Longest time to pay, and also the lowest real cost.' : `Longest time to pay. It costs about ${abt(gap)} more than ${v.label}${v.kind === 'emi' ? ' on EMI' : ''}.`;
     }
     if (lens === 'time') { const gap = w.real - v.real; return gap > 0 ? `Cheapest way to split it. ${wayLine(v)}, costs about ${abt(gap)} less.` : 'Cheapest way to split it, and the lowest real cost.'; }
-    const next = plan.ways.find((x) => x.cardId !== v.cardId);
+    const next = plan.ways.find((x) => x.cardId !== v.cardId && x.kind !== 'upi');
     return next ? `Lowest real cost. Next best is ${wayLine(next)}, about ${abt(next.real - v.real)} more.` : 'Lowest real cost.';
   }
 
@@ -164,6 +164,8 @@
     if (w) {
       out.push(h('div', {}, h('div', { class: 'big' }, wayLine(w)), h('p', { class: 'sub' }, reason(w, plan))));
       out.push(facts(w, plan));
+      const nets = settings.cards.find((x) => x.id === w.cardId)?.networks || [];
+      if (w.cardId === 'icici-sapphiro' && nets.length > 1) out.push(h('p', { class: 'sub' }, `Your ${nets.join(' or ')} both earn the same here.`));
       if (w.note) out.push(h('p', { class: 'warn' }, w.note + '.'));
       if (lens === 'value' && plan.cap) out.push(h('p', { class: 'sub' }, plan.cap.used == null ? `Assumes you have earned nothing towards this card’s ${plan.cap.unit === 'inr' ? inr(plan.cap.amount) : plan.cap.amount.toLocaleString('en-IN') + ' point'} limit this cycle. ` : `Counts the ${plan.cap.unit === 'inr' ? inr(plan.cap.used) : plan.cap.used + ' points'} you have already earned this cycle. `, h('button', { class: 'ln', onclick: openSettings }, 'Change')));
       if (lens === 'value' && plan.wait && !plan.wait.couponDies) out.push(h('p', { class: 'sub' }, `Not in a hurry? From ${fmtDate(plan.wait.on)} the bill moves to ${fmtDate(plan.wait.dueDate)}${plan.wait.more > 0 ? `, and you get ${inr(plan.wait.more)} more back` : ''}${plan.wait.couponUnknown ? ', if the coupon is still there' : ''}. The price could change.`));
@@ -185,9 +187,9 @@
     out.push(h('button', { class: 'ln', 'aria-expanded': String(more), onclick: () => { more = !more; draw(); } }, more ? 'Hide other ways' : 'Other ways and offers'));
     if (more) {
       const best = new Map();
-      for (const x of plan.ways) { const k = x.cardId + x.kind; if (!best.has(k)) best.set(k, x); }
+      for (const x of plan.ways) { const k = x.kind === 'upi' ? x.label : x.cardId + x.kind; if (!best.has(k)) best.set(k, x); }
       out.push(h('h3', {}, 'Your cards, lowest real cost first'));
-      out.push(h('ul', {}, [...best.values()].slice(0, 8).map((x) => h('li', {}, h('div', {}, h('span', {}, wayLine(x)), h('span', {}, costText(x))), h('small', {}, [x.off ? `${inr(x.off)} off now` : null, x.back ? `${backText(x.back)} later` : null, x.kind === 'emi' ? `about ${abt(x.extra)} charges` : x.credit && x.datesKnown ? `due ${fmtDate(x.dueDate)}` : null].filter(Boolean).join(' · ') || 'No reward')))));
+      out.push(h('ul', {}, [...best.values()].map((x) => h('li', {}, h('div', {}, h('span', {}, wayLine(x)), h('span', {}, costText(x))), h('small', {}, [x.off ? `${inr(x.off)} off now` : null, x.back ? `${backText(x.back)} later` : null, x.kind === 'emi' ? `about ${abt(x.extra)} charges` : x.credit && x.datesKnown ? `due ${fmtDate(x.dueDate)}` : null, x.bonus ? `includes ${abt(x.bonus)} for passing ₹20,000 in POP this month` : null, x.kind === 'upi' && x.credit ? 'check that Amazon takes a credit card on UPI' : null].filter(Boolean).join(' · ') || 'No reward')))));
       const no = [
         ...plan.rejected.map((x) => [`${x.offer.cardText}: ${inr(x.offer.save || 0)} off${x.offer.kind === 'emi' ? ' on EMI' : ''}`, /likely|leave out/i.test(x.why) ? `Your ${SNAP.get(x.cardId)?.card_name || 'card'} is usually left out of this one` : x.why]),
         ...plan.unranked.map((x) => [`${x.offer.cardText}: ${inr(x.offer.save || 0)} off`, 'Your card fits, but Amazon hasn’t shown its monthly plan, so I can’t work out the cost']),
@@ -218,8 +220,7 @@
   // ------------------------------------------------------------- start
   async function loadSettings() {
     const s = await chrome.storage.local.get(['wallet', 'fromApp']);
-    settings = s.wallet?.cards?.length ? s.wallet
-      : s.fromApp ? { cards: s.fromApp.cards, salaryDay: s.fromApp.prefs.salaryDay || null, used: {} } : { cards: [], used: {} };
+    settings = s.wallet?.cards?.length ? s.wallet : s.fromApp ? ValyouPlan.settingsFrom(s.fromApp, CAT) : { cards: [], used: {} };
     settings.cards = settings.cards.filter((c) => SNAP.has(c.id));
   }
   chrome.storage.onChanged.addListener(() => loadSettings().then(draw));
