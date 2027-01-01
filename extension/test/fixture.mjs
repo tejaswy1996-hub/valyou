@@ -47,6 +47,6 @@ export const SAMPLE = {
 
 export const FILE = {
   creditCards: [...SAMPLE.cards, { id: 'icici-debit-card', statementDay: 5 }], debitCards: [{ id: 'union-platinum-debit' }],
-  bankAccounts: [{ id: 'sav', name: 'My savings' }],
+  bankAccounts: [{ id: 'sav', name: 'My savings' }, { id: 'ic', name: 'ICICI Bank savings' }],
   upiApps: [{ id: 'gpay', linked: ['sav', 'yes-pop-club'] }, { id: 'pop', linked: ['sav', 'yes-pop-club', 'sbi-cashback'] }],
 };

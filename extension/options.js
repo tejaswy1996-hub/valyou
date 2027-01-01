@@ -17,7 +17,7 @@ function draw() {
   const debitOf = (c) => byId.get(c.id).card_type === 'debit';
   const group = (title, cs) => (cs.length ? [el('h2', {}, `${title} (${cs.length})`), ...cs.map(cardBox)] : []);
   $('#cards').replaceChildren(...group('Credit cards', W.cards.filter((c) => !debitOf(c))), ...group('Debit cards', W.cards.filter(debitOf)));
-  $('#accounts').replaceChildren(...W.bankAccounts.map((b) => el('span', { className: 'chip' }, b.name, el('button', { className: 'rm', onclick: () => { W.bankAccounts = W.bankAccounts.filter((x) => x !== b); unlink(b.id); save('Account removed.'); draw(); } }, 'Remove'))));
+  $('#accounts').replaceChildren(...W.bankAccounts.map((b) => el('span', { className: 'chip' }, b.name, el('label', { style: 'display:flex;align-items:center;gap:5px;margin-left:10px' }, el('input', { type: 'checkbox', checked: b.netbanking !== false, style: 'width:auto', onchange: (e) => { b.netbanking = e.target.checked; save(); } }), 'Netbanking'), el('button', { className: 'rm', onclick: () => { W.bankAccounts = W.bankAccounts.filter((x) => x !== b); unlink(b.id); save('Account removed.'); draw(); } }, 'Remove'))));
   const links = [...W.bankAccounts, ...W.cards.filter((c) => canLink(c, CAT)).map((c) => ({ id: c.id, name: `${byId.get(c.id).card_name} (RuPay)` }))];
   const tick = (text, checked, on) => el('label', {}, el('input', { type: 'checkbox', checked, onchange: (e) => on(e.target.checked) }), text);
   $('#upi').replaceChildren(el('h2', {}, 'UPI apps'),
@@ -42,7 +42,7 @@ function cardBox(c) {
 }
 
 $('#add').onclick = () => { const k = byId.get($('#pick').value); if (!k) return say('Choose a card first.', true); W.cards.push({ id: k.id, networks: k.card_type === 'debit' ? [] : [k.networks[0]], statementDay: null, dueDay: null }); save(k.card_type === 'debit' ? 'Debit card added.' : 'Card added. Add its bill and due dates so Valyou can compare time to pay.'); draw(); };
-$('#addacc').onclick = () => { const name = $('#accname').value.trim(); if (!name) return say('Type the account name first.', true); W.bankAccounts.push({ id: 'acc-' + Date.now().toString(36), name }); $('#accname').value = ''; save('Account added. Tick it under each UPI app that uses it.'); draw(); };
+$('#addacc').onclick = () => { const name = $('#accname').value.trim(); if (!name) return say('Type the account name first.', true); W.bankAccounts.push({ id: 'acc-' + Date.now().toString(36), name, netbanking: true }); $('#accname').value = ''; save('Account added. If it is on UPI, tick it under that app too.'); draw(); };
 $('#salary').onchange = (e) => { W.salaryDay = day(e.target.value); save(); };
 $('#file').onchange = async (e) => {
   try { const n = fromFile(JSON.parse(await e.target.files[0].text())); if (!n.cards.length) throw 0; W = n; await save(`Loaded ${n.cards.length} cards and ${n.upiApps.length} UPI apps.`); draw(); } catch (err) { say('That file has no cards Valyou knows.', true); }

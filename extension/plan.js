@@ -41,12 +41,14 @@ globalThis.ValyouPlan = (() => {
       const debit = k.card_type === 'debit';
       return { id, networks: nets.length || debit ? nets : [k.networks[0]], statementDay: debit ? null : day(c.statementDay), dueDay: debit ? null : day(c.dueDay) };
     }).filter(Boolean);
-    const bankAccounts = list(j.bankAccounts).filter((b) => b && b.id && b.name).map((b) => ({ id: String(b.id), name: String(b.name).slice(0, 40) }));
+    const bankAccounts = list(j.bankAccounts).filter((b) => b && b.id && b.name).map((b) => ({ id: String(b.id), name: String(b.name).slice(0, 40), netbanking: b.netbanking !== false }));
     const linkable = new Set([...bankAccounts.map((b) => b.id), ...cards.filter((c) => canLink(c, cat)).map((c) => c.id)]);
     const upiApps = list(j.upiApps || j.apps).map((a) => (typeof a === 'string' ? { id: a } : a)).filter((a) => UPI_APPS.some((u) => u.id === a.id))
       .map((a) => ({ id: a.id, linked: list(a.linked).filter((x) => linkable.has(x)) }));
     return { cards, bankAccounts, upiApps, salaryDay: day(j.salaryDay ?? j.prefs?.salaryDay), used: {} };
   }
+  /** "ICICI Bank Net Banking" and "ICICI Bank savings" → "icici". Empty when no bank is named. */
+  const bankWord = (t) => t.toLowerCase().replace(/[^a-z& ]+/g, ' ').replace(/\b(net ?banking|bank|savings|salary|current|account|of|india|all|any|a|c)\b/g, ' ').replace(/\s+/g, ' ').trim();
   /** Only RuPay credit cards can be added to a UPI app. */
   const canLink = (c, cat) => c.networks.includes('RuPay') && cat.cards.find((k) => k.id === c.id)?.card_type !== 'debit';
 
@@ -117,7 +119,19 @@ globalThis.ValyouPlan = (() => {
       }
     }
 
+    // Netbanking: straight from the bank account, so no reward and nothing to pay later.
+    const netbank = (acc, off, offer) => ({ kind: 'netbanking', cardId: acc.id, label: `${acc.name}, netbanking`, pay: r2(due - off), off, back: null, real: r2(due - off), freeDays: 0, credit: false, datesKnown: true, note: null, offer });
+    const netAccounts = (settings.bankAccounts || []).filter((b) => b.netbanking);
+    for (const acc of netAccounts) ways.push(netbank(acc, 0));
+
     for (const of of offers) {
+      // A netbanking offer belongs to the bank account, never to that bank's cards.
+      if (/net ?banking/i.test(of.cardText)) {
+        const bank = bankWord(of.cardText);
+        const mine = netAccounts.filter((a) => !bank || bankWord(a.name) === bank);
+        if (of.save && !of.cashback) { if (mine.length) for (const a of mine) ways.push(netbank(a, of.save, of)); else missed.push(of); }
+        continue;
+      }
       const matches = VE.matchOfferToWallet(of.cardText, wallet, cat).filter((m) => m.match !== 'none');
       const ok = matches.filter((m) => m.eligible);
       if (!ok.length) {
@@ -168,7 +182,7 @@ globalThis.ValyouPlan = (() => {
       if (o && o.freeDays - value.freeDays >= 7) wait = { on, days, dueDate: o.dueDate, more: r2(o.rewardInr - value.back?.value || 0), couponDies: !!(coupon && reading.coupon.expires && reading.coupon.expires < on), couponUnknown: !!(coupon && !reading.coupon.expires) };
     }
 
-    const cap = value && onlineCap(name.get(value.cardId));
+    const cap = value?.kind === 'full' && onlineCap(name.get(value.cardId));
     return {
       date, gross, coupon, couponExpired: !!(reading.coupon && !couponLive), due, ways, rejected, unranked,
       missed: missed.sort((a, b) => b.save - a.save),

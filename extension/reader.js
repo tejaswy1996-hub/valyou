@@ -16,7 +16,7 @@ globalThis.ValyouReader = (() => {
   }
 
   // ---------------------------------------------------------------- bank offers
-  const NAME = /^(?:[\w&.' ()-]{0,45}\b(?:credit|debit) cards?(?: ?- ?EMI)?|one ?card(?: credit card)?|amazon pay (?:upi|later|balance))$/i;
+  const NAME = /^(?:[\w&.' ()-]{0,45}\b(?:credit|debit) cards?(?: ?- ?EMI)?|one ?card(?: credit card)?|amazon pay (?:upi|later|balance)|[\w&.' ()-]{0,40}\bnet ?banking)$/i;
   const SAVE = new RegExp(`^save ${R}( as cashback)?$`, 'i');
   const PLAN = new RegExp(`^${R} ?[x×] ?(\\d{1,2}) ?m(?:onths?)?\\b(.*)$`, 'i');
   const TOTAL = new RegExp(`^total:? ?${R}`, 'i');

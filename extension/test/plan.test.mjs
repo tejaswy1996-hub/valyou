@@ -84,3 +84,15 @@ test('an unconfirmed UPI route is never the pick', () => {
   const p = P.build(ac(), s, CAT, '2026-12-31');
   assert.equal(p.ways[0].kind, 'upi'); assert.equal(p.picks.value.kind, 'full');
 });
+
+test('netbanking: an account is a way to pay, and its offers never go to that bank’s card', () => {
+  const s = P.settingsFrom(FILE, CAT);
+  const rows = R.parseOfferRows(R.toLines('Save ₹2,500\nICICI Bank Net Banking\nDetails\nSave ₹900\nAxis Bank NetBanking\nDetails'));
+  assert.equal(rows.length, 2);
+  const p = P.build(ac({ offers: rows }), s, CAT, '2026-12-31');
+  const nb = p.ways.filter((w) => w.kind === 'netbanking');
+  assert.deepEqual(plain(nb.map((w) => [w.label, w.pay])), [['ICICI Bank savings, netbanking', 27490], ['My savings, netbanking', 29990], ['ICICI Bank savings, netbanking', 29990]]);
+  assert.equal(p.picks.value.label, 'ICICI Bank savings, netbanking');
+  assert.ok(!p.ways.some((w) => w.cardId === 'icici-sapphiro' && w.off), 'not applied to Sapphiro');
+  assert.equal(p.missed.length, 1);
+});

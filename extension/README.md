@@ -1,4 +1,4 @@
-# Valyou Chrome extension (0.2, private test)
+# Valyou Chrome extension (0.3, private test)
 
 On an Amazon.in product page it reads the price, coupon, bank offers and EMI plans, and shows one way to pay from your own cards.
 On the payment page it reads only the order total and the coupon line.
@@ -34,7 +34,7 @@ Amazon keeps showing the previous option's offers after you pick another one. `o
 - Amazon's terms may not allow tools like this. Settle that before anyone else uses it or it goes on the Chrome Web Store.
 
 ## Wallet file
-`creditCards`, `debitCards`, `bankAccounts` and `upiApps` (each with what is `linked` in it). Card ids come from `../catalogue.json`, which also decides credit or debit. A backup from the Valyou web app works too. See `FILE` in `test/fixture.mjs`.
+`creditCards`, `debitCards`, `bankAccounts` (with `netbanking`) and `upiApps` (each with what is `linked` in it). Card ids come from `../catalogue.json`, which also decides credit or debit. A backup from the Valyou web app works too. See `FILE` in `test/fixture.mjs`.
 
 ## Build and test
 ```

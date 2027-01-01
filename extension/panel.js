@@ -102,7 +102,7 @@
 
   function wayLine(w) {
     if (w.kind === 'emi') return `${w.label}, ${abt(w.monthly)} × ${w.months} months`;
-    return w.kind === 'upi' ? w.label : `${w.label}, in full`;
+    return w.kind === 'upi' || w.kind === 'netbanking' ? w.label : `${w.label}, in full`;
   }
   const abt = (n) => inr(Math.round(n)); // estimates are shown to the rupee
   const costText = (w) => (w.kind === 'emi' || w.back?.type === 'points' ? `About ${abt(w.real)}` : inr(w.real));
@@ -117,6 +117,7 @@
     if (w.kind === 'emi') row('EMI charges', (w.feeKnown ? 'About ' : 'At least ') + abt(w.extra), w.noCost ? (w.feeKnown ? 'GST on interest, plus the bank’s fee' : 'GST on interest. The bank’s fee isn’t shown') : 'Interest, GST and fees');
     if (w.back) row(w.back.type === 'cashback' ? 'Cashback later' : 'Points later', backText(w.back), w.back.type === 'cashback' ? 'On your card statement, not off the price' : null);
     if (w.credit) row(w.kind === 'emi' ? 'First bill due' : 'Bill due', w.datesKnown ? fmtDate(w.dueDate) : 'Add bill dates', w.datesKnown && w.kind === 'full' ? `${w.freeDays} days from today` : null);
+    else row('Leaves your account', 'Today');
     rows.push(h('dt', { class: 'real' }, 'Real cost'), h('dd', { class: 'real' }, costText(w)));
     return h('dl', {}, rows);
   }
@@ -189,11 +190,11 @@
       const best = new Map();
       for (const x of plan.ways) { const k = x.kind === 'upi' ? x.label : x.cardId + x.kind; if (!best.has(k)) best.set(k, x); }
       out.push(h('h3', {}, 'Your cards, lowest real cost first'));
-      out.push(h('ul', {}, [...best.values()].map((x) => h('li', {}, h('div', {}, h('span', {}, wayLine(x)), h('span', {}, costText(x))), h('small', {}, [x.off ? `${inr(x.off)} off now` : null, x.back ? `${backText(x.back)} later` : null, x.kind === 'emi' ? `about ${abt(x.extra)} charges` : x.credit && x.datesKnown ? `due ${fmtDate(x.dueDate)}` : null, x.bonus ? `includes ${abt(x.bonus)} for passing ₹20,000 in POP this month` : null, x.kind === 'upi' && x.credit ? 'check that Amazon takes a credit card on UPI' : null].filter(Boolean).join(' · ') || 'No reward')))));
+      out.push(h('ul', {}, [...best.values()].map((x) => h('li', {}, h('div', {}, h('span', {}, wayLine(x)), h('span', {}, costText(x))), h('small', {}, [x.off ? `${inr(x.off)} off now` : null, x.back ? `${backText(x.back)} later` : null, x.kind === 'emi' ? `about ${abt(x.extra)} charges` : x.credit && x.datesKnown ? `due ${fmtDate(x.dueDate)}` : null, x.bonus ? `includes ${abt(x.bonus)} for passing ₹20,000 in POP this month` : null, x.kind === 'upi' && x.credit ? 'check that Amazon takes a credit card on UPI' : null].filter(Boolean).join(' · ') || 'No reward, leaves your account today')))));
       const no = [
         ...plan.rejected.map((x) => [`${x.offer.cardText}: ${inr(x.offer.save || 0)} off${x.offer.kind === 'emi' ? ' on EMI' : ''}`, /likely|leave out/i.test(x.why) ? `Your ${SNAP.get(x.cardId)?.card_name || 'card'} is usually left out of this one` : x.why]),
         ...plan.unranked.map((x) => [`${x.offer.cardText}: ${inr(x.offer.save || 0)} off`, 'Your card fits, but Amazon hasn’t shown its monthly plan, so I can’t work out the cost']),
-        ...plan.missed.slice(0, 2).map((x) => [`${x.cardText}: ${inr(x.save)} off`, 'You don’t have this card']),
+        ...plan.missed.slice(0, 2).map((x) => [`${x.cardText}: ${inr(x.save)} off`, /net ?banking/i.test(x.cardText) ? 'You don’t have an account there' : 'You don’t have this card']),
       ];
       if (no.length) out.push(h('h3', {}, 'Offers not used'), h('ul', {}, no.map(([a, b]) => h('li', {}, h('span', { style: 'white-space:normal' }, a), h('small', {}, b)))));
     }
