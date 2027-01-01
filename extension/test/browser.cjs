@@ -34,27 +34,31 @@ const path = require('node:path'), fs = require('node:fs'), os = require('node:o
     await op.getByText('Loaded 7 cards').waitFor(); await op.getByText('Credit cards (5)').waitFor(); await op.getByText('Debit cards (2)').waitFor(); await op.getByText('Added in POP').waitFor(); await op.reload(); await op.getByText('Debit cards (2)').waitFor(); assert.equal(await op.locator('#upi article input:checked').count(), 4); if (shots) await op.screenshot({ fullPage: true, path: path.join(shots, 'settings.png') });
 
     const d = new Date(Date.now() + 5.5 * 36e5), today = `${d.getUTCDate()} ${d.toLocaleString('en', { month: 'long', timeZone: 'UTC' })} ${d.getUTCFullYear()}`;
-    await go({ expires: today }); await has(/SBI Cashback, in full/); await has(/It ends tonight/); await has(/Click Apply Coupon/);
-    let t = await text(); assert.match(t, /Price ₹31,990/); assert.match(t, /₹28,490.5/); assert.match(t, /haven’t read the full bank offers/); await shot('1-product');
-    await page.click('#apply'); await has(/coupon is applied/);
-    // Offers: opened by the user's tap on our button, both tabs, same price.
-    await panel.getByText('Open the bank offers').click(); await has(/Open the EMI plans tab too/);
-    await page.click('#t-emi'); await page.waitForTimeout(1500);
-    t = await text(); assert.doesNotMatch(t, /could change|tab too|couldn’t confirm/); 
-    await panel.getByText('Other ways and offers').click(); await has(/Offers not used/); t = await text();
-    assert.match(t, /SBI Credit Card: ₹1,125 off on EMI\s+Your CASHBACK SBI Card is usually left out/i); assert.match(t, /OneCard, ₹4,998/); assert.match(t, /POP-CLUB on POP UPI/); await panel.locator('.p').evaluate((e) => { e.scrollTop = e.scrollHeight; }); await shot('2-offers');
-    await panel.getByText('Time', { exact: true }).click(); await has(/Scapia Visa, in full/); await shot('3-later');
-    await panel.getByText('Pay in parts').click(); await has(/× 6 months/); await shot('4-parts');
+    await go({ expires: today }); await has(/SBI Cashback\s+Pay in full/); await has(/Ends tonight/); await has(/Click Apply Coupon first/);
+    let t = await text(); assert.match(t, /Price ₹31,990/); assert.match(t, /₹1,500 cashback/); assert.match(t, /Full payment\s+not read yet/); await shot('1-product');
+    await page.click('#apply'); await has(/coupon applied/);
+    // Offers: opened by the user's click on our button. "See more" hides the biggest saving until it is clicked.
+    await panel.getByText('Read the bank offers').click(); await has(/3 read, more hidden/); await page.click('#more'); await has(/Full payment\s+\d offers read/); await has(/Click the EMI plans tab/);
+    await page.waitForFunction(() => { const a = document.querySelector('#valyou-panel').getBoundingClientRect(), b = document.querySelector('#sheet').getBoundingClientRect(); return a.right <= b.left; }); await shot('2-docked');
+    await page.click('#t-emi'); await has(/EMI plans\s+\d offers read/);
+    t = await text(); assert.doesNotMatch(t, /not read|hidden|couldn’t confirm/); assert.match(t, /Best offer on your cards: ₹5 off with Sapphiro/); await shot('3-read');
+    assert.ok(t.split(/\s+/).length < 90, `panel is ${t.split(/\s+/).length} words`);
+    await panel.getByText(/See all \d+ offers/).click(); await has(/Not your cards/); t = await text();
+    assert.match(t, /SBI\s*EMI\s*₹1,125 off\s+leaves out your card/i); assert.match(t, /OneCard\s*EMI/); assert.match(t, /Indian\s+₹3,500 off/); assert.match(t, /Scapia Visa\s*EMI\s*₹1,500 off\s+can’t beat SBI Cashback/); assert.doesNotMatch(t, / UPI\b.*coins/); await panel.locator('.p').evaluate((e) => { e.scrollTop = 9999; }); await page.evaluate(() => document.querySelector('#sheet').append(' ')); await shot('4-offers');
+    await page.click('#x'); await page.waitForFunction(() => document.querySelector('#valyou-panel').getBoundingClientRect().right > innerWidth - 40);
+    await panel.getByText('Hide offers').click();
+    await panel.getByText('Time', { exact: true }).click(); await has(/Scapia Visa\s+Pay in full/); await shot('5-later');
+    await panel.getByText('Pay in parts').click(); await has(/× 6 months/); await shot('6-parts');
     // A stale offers list for another option.
-    await go({ panelPrice: 36990 }); await has(/SBI Cashback/); await page.click('#all'); await page.click('#t-emi'); await has(/for a ₹36,990 item, not this one at ₹31,990/); await shot('5-stale');
+    await go({ panelPrice: 36990 }); await has(/SBI Cashback/); await page.click('#all'); await page.click('#t-emi'); await has(/for a ₹36,990 item, not this one/); assert.doesNotMatch(await text(), /No discount here/); await shot('7-stale');
     await page.click('#t-full'); await page.waitForTimeout(1500); await has(/for a ₹36,990 item/);
     // No coupon, ordinary price block; quantity.
-    await go({ coupon: 0, emiFirst: false }); await has(/Price ₹31,990/); assert.doesNotMatch(await text(), /Apply Coupon|Coupon now/);
+    await go({ coupon: 0, emiFirst: false }); await has(/Price ₹31,990/); assert.doesNotMatch(await text(), /Apply Coupon/);
     await page.selectOption('#quantity', '2'); await has(/Price ₹63,980/);
     // The report leaves out name, address and pin code.
-    const rep = await page.evaluate(() => 0).then(async () => { await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: 'https://www.amazon.in' }); await panel.getByText('Number wrong? Copy details').click(); await panel.getByText('Copied').waitFor(); return page.evaluate(() => navigator.clipboard.readText()); });
+    const rep = await page.evaluate(() => 0).then(async () => { await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: 'https://www.amazon.in' }); await panel.getByText('Wrong? Copy details').click(); await panel.getByText('Copied').waitFor(); return page.evaluate(() => navigator.clipboard.readText()); });
     assert.match(rep, /31,990/); assert.doesNotMatch(rep, /Asha|Hyderabad|500001/);
-    await go({}, 'https://www.amazon.in/checkout/p/p-1/pay'); await has(/Order total ₹29,990/); await has(/₹2,000 coupon is in it/); await shot('6-checkout');
+    await go({}, 'https://www.amazon.in/checkout/p/p-1/pay'); await has(/Order total ₹29,990/); await has(/₹2,000 coupon is in this total/); await shot('8-checkout');
     assert.deepEqual(errors, []); assert.deepEqual(outside, [], 'the extension must not contact anyone');
     console.log('browser checks passed');
   } finally { await ctx.close(); }

@@ -1,4 +1,4 @@
-# Valyou Chrome extension (0.3, private test)
+# Valyou Chrome extension (0.4, private test)
 
 On an Amazon.in product page it reads the price, coupon, bank offers and EMI plans, and shows one way to pay from your own cards.
 On the payment page it reads only the order total and the coupon line.
@@ -26,10 +26,12 @@ To update, replace the folder's contents and click the reload arrow on `chrome:/
 
 Amazon keeps showing the previous option's offers after you pick another one. `offersFor` in `reader.js` checks each list against the price on the page and ignores it if it belongs to another option.
 
+The panel says how much it has read. A tab counts as fully read only when nothing is left behind "See more" and the biggest saving Amazon puts on the tab has been seen (`offerTabs`).
+
 ## Known limits
-- Built from screenshots, not from the live page. Expect misreads at first; "Number wrong? Copy details" copies what it read, without your name or address.
+- Built from screenshots. Expect misreads; "Wrong? Copy details" copies what it read, without your name or address.
 - The Goal priority, exchange offers and "See all EMI plans" are not covered yet.
-- UPI ways are listed but never the pick, because it is not confirmed that Amazon takes a credit card on UPI from another app.
+- UPI ways are worked out in `plan.js` but not shown, because it is not confirmed that Amazon takes a credit card on UPI from another app.
 - No-cost EMI charges assume 16% bank interest, because Amazon's list does not show the rate.
 - Amazon's terms may not allow tools like this. Settle that before anyone else uses it or it goes on the Chrome Web Store.
 

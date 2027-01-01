@@ -4,16 +4,16 @@ const SAVES_FULL = [['HDFC Credit Card', 50], ['ICICI Bank Credit Card', 5], ['A
 const SAVES_EMI = [['HDFC Credit Card', 750, 299], ['ICICI Bank Credit Card', 5, 299], ['SBI Credit Card', 1125, 289], ['One Card', 0, 199], ['Amazon Pay Later', 0, null], ['Federal Scapia Credit Card - EMI', 1500, null, 'noplan']];
 const f = (n, d = 0) => n.toLocaleString('en-IN', { minimumFractionDigits: d, maximumFractionDigits: 2 });
 
-export function offersPanel(price, tab) {
+export function offersPanel(price, tab, all = true) {
   const rows = tab === 'full'
-    ? SAVES_FULL.map(([n, s, x]) => `<div><div><span class="g">Save ₹${s === 'AP' ? f(price * 0.05, 2) + ' as cashback' : s === 'CB5' ? '5 as cashback' : f(s)}</span></div><div>${n}</div><a>Details</a>${x ? `<div>${x}</div><div>4 offers</div>` : ''}</div>`)
+    ? SAVES_FULL.slice(0, all ? 99 : 3).map(([n, s, x]) => `<div><div><span class="g">Save ₹${s === 'AP' ? f(price * 0.05, 2) + ' as cashback' : s === 'CB5' ? '5 as cashback' : f(s)}</span></div><div>${n}</div><a>Details</a>${x ? `<div>${x}</div><div>4 offers</div>` : ''}</div>`)
     : SAVES_EMI.map(([n, s, fee, np]) => `<div>${s ? `<div><span class="g">Save ₹${f(s)}</span></div>` : ''}<div>${n}</div>${np ? '' : `<div class="btn">₹${f(Math.round((price - s) / 6))} x 6m | No Cost EMI</div><div>Total: ₹${f(price - s)}${fee ? ` | ₹${fee} processing fee by bank` : ''} <a>Details</a></div>`}</div>`);
-  return `<h4>PAYMENT OFFERS</h4><div class="tabs"><div id="t-full">Full payment<br>Save ₹3,500</div><div id="t-emi">EMI plans<br>Save ₹2,250</div></div><div>Select card at checkout for exact savings</div>${rows.join('')}<div>See all EMI plans</div>`;
+  return `<button id="x">Close</button><h4>PAYMENT OFFERS</h4><div class="tabs"><div id="t-full">Full payment<br>Save ₹3,500</div><div id="t-emi">EMI plans<br>Save ₹1,500</div></div><div>Select card at checkout for exact savings</div>${rows.join('')}${tab === 'emi' ? '<div>See all EMI plans</div>' : `<div id="more">See ${all ? 'less' : 'more'}</div>`}`;
 }
 
 export function productPage({ price = 31990, coupon = 2000, expires = null, emiFirst = true, panelPrice = price } = {}) {
   const mini = (k, name, off) => `<div class="mini">${k === 'emi' ? `<div>No Cost EMI <span>₹${f(Math.round((price - coupon - off) / 6))} x 6m</span></div>` : `<div>Buy for <span>₹${f(price - coupon - off)}</span></div>`}${coupon ? `<div style="display:flex"><span>Coupon</span><span>-₹${f(coupon)}</span></div>` : ''}<div style="display:flex"><span>${name}</span><span>-₹${f(off)}</span></div></div>`;
-  return `<!doctype html><meta charset="utf-8"><title>AC</title><style>body{font:14px Arial;margin:0;padding:20px}#ppd{display:grid;grid-template-columns:1fr 250px;gap:30px;width:1000px}.mini{display:inline-block;border:1px solid #ccc;padding:8px;margin:4px;width:170px}.a-offscreen{position:absolute;left:-9999px}#sheet{position:fixed;left:30px;top:60px;width:420px;height:600px;overflow:auto;background:#fff;border:1px solid #999;padding:12px}</style>
+  return `<!doctype html><meta charset="utf-8"><title>AC</title><style>body{font:14px Arial;margin:0;padding:20px}#ppd{display:grid;grid-template-columns:1fr 250px;gap:30px;width:1000px}.mini{display:inline-block;border:1px solid #ccc;padding:8px;margin:4px;width:170px}.a-offscreen{position:absolute;left:-9999px}#sheet{position:fixed;right:0;top:0;width:420px;height:100vh;overflow:auto;background:#fff;border:1px solid #999;padding:12px}</style>
 <div>Hello, Asha. Account &amp; Lists</div>
 <div id="ppd"><div id="centerCol"><h1 id="productTitle">Sample 1.5 Ton 3 Star Split AC</h1>
 <div id="corePriceDisplay_desktop_feature_div">${emiFirst ? `<div><span class="a-price priceToPay"><span class="a-offscreen">₹${f(Math.round(price / 6))}</span><span>₹</span><span>${f(Math.round(price / 6))}</span></span> <span>/month (6 months)</span></div><div>with No Cost EMI on your SBI Credit Card <a>All EMI Plans</a></div>` : ''}
@@ -26,9 +26,9 @@ ${mini('emi', 'SBI Credit Card', 750)}${mini('emi', 'HDFC Credit Card', 500)}${m
 <div id="rightCol"><div>With Exchange<br>Up to ₹ 7,000.00 off</div><div>Without Exchange<br>₹ ${f(price, 2)} <s>₹ 45,300.00</s></div><div>Deliver to Asha - Hyderabad 500001</div><select id="quantity"><option>1<option>2</select><div>2 Years Protection for ₹1,999.00</div></div></div>
 <h2>Products related to this item</h2><div>Other AC ₹28,490 Save 5% with coupon</div>
 <script>
-const P=${JSON.stringify({ full: offersPanel(panelPrice, 'full'), emi: offersPanel(panelPrice, 'emi') })};
-const show=(t)=>{let s=document.querySelector('#sheet')||document.body.appendChild(Object.assign(document.createElement('div'),{id:'sheet'}));s.innerHTML=P[t];s.querySelector('#t-full').onclick=()=>show('full');s.querySelector('#t-emi').onclick=()=>show('emi')};
-document.querySelector('#all').onclick=(e)=>{e.preventDefault();show('full')};
+const P=${JSON.stringify({ part: offersPanel(panelPrice, 'full', false), full: offersPanel(panelPrice, 'full'), emi: offersPanel(panelPrice, 'emi') })};
+const show=(t)=>{let s=document.querySelector('#sheet')||document.body.appendChild(Object.assign(document.createElement('div'),{id:'sheet'}));s.innerHTML=P[t];s.querySelector('#x').onclick=()=>s.remove();const mo=s.querySelector('#more');if(mo)mo.onclick=()=>show('full');s.querySelector('#t-full').onclick=()=>show('full');s.querySelector('#t-emi').onclick=()=>show('emi')};
+document.querySelector('#all').onclick=(e)=>{e.preventDefault();show('part')};
 const a=document.querySelector('#apply');if(a)a.onclick=()=>{document.querySelector('#cp').textContent='Coupon Discount ₹${f(coupon)} coupon applied'};
 </script>`;
 }

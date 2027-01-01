@@ -53,6 +53,16 @@ globalThis.ValyouReader = (() => {
     return rows.map(({ at, ...r }) => ({ ...r, kind: r.months || emiTab || /emi/i.test(r.cardText) ? 'emi' : 'full' }));
   }
 
+  /**
+   * How much of the open offers list is on screen. Amazon's tabs show each list's biggest saving, so a list whose
+   * biggest saving I have not seen is not fully read. "See more" means the same.
+   */
+  function offerTabs(lines) {
+    const m = lines.join(' ').match(new RegExp(`full payment(?: save (?:up to )?${R})?(?: as cashback)? emi(?: plans)?(?: save (?:up to )?${R})?`, 'i'));
+    const last = lines.findLastIndex((l) => NAME.test(l));
+    return { top: { full: m && m[1] ? num(m[1]) : null, emi: m && m[2] ? num(m[2]) : null }, more: last >= 0 && lines.slice(last, last + 14).some((l) => /^see more$/i.test(l)) };
+  }
+
   /** The small offer cards on the product page: "No Cost EMI ₹4,873 x 6m / Coupon -₹2,000 / SBI Credit Card -₹750". */
   function parseOfferCards(lines) {
     const t = lines.join(' ');
@@ -157,6 +167,7 @@ globalThis.ValyouReader = (() => {
       coupon: readCoupon(product, all, p.price, cards),
       offerCards: cards,
       offerRows: parseOfferRows(all),
+      offerTabs: offerTabs(all),
     };
   }
 
@@ -187,5 +198,5 @@ globalThis.ValyouReader = (() => {
     return JSON.stringify({ valyou: version, page: reading.page, asin: reading.asin || null, reading, lines, spots }, null, 1);
   }
 
-  return { toLines, parseOfferRows, parseOfferCards, offersFor, read, report, isCheckout, num };
+  return { toLines, parseOfferRows, offerTabs, parseOfferCards, offersFor, read, report, isCheckout, num };
 })();
