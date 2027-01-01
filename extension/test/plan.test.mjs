@@ -1,0 +1,67 @@
+// node --test extension/test/plan.test.mjs   (run build.mjs first)
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+import { SAMPLE } from './fixture.mjs';
+
+const dir = new URL('../dist/valyou-extension/', import.meta.url);
+const ctx = vm.createContext({ URL, Intl, Date, console });
+for (const f of ['ve.js', 'catalogue.js', 'reader.js', 'plan.js']) vm.runInContext(readFileSync(new URL(f, dir), 'utf8'), ctx);
+const { ValyouReader: R, ValyouPlan: P, VALYOU_CATALOGUE: CAT } = ctx;
+const plain = (x) => JSON.parse(JSON.stringify(x));
+const emi = (cardText, save, extra = {}) => ({ kind: 'emi', cardText, save, cashback: false, months: 6, noCost: true, monthly: 5000, fee: 299, ...extra });
+const ac = (o = {}) => ({ price: 31990, quantity: 1, coupon: { amount: 2000, expires: '2026-12-31' }, offers: [], ...o });
+
+test('AC on 31 Dec: SBI Cashback in full, SBI EMI offer rejected', () => {
+  const p = P.build(ac({ offers: [emi('SBI Credit Card', 750), emi('ICICI Bank Credit Card', 5), emi('One Card', 0, { fee: 199 })] }), SAMPLE, CAT, '2026-12-31');
+  assert.equal(p.due, 29990);
+  const v = p.picks.value;
+  assert.deepEqual([v.cardId, v.kind, v.pay, v.back.value, v.real, v.dueDate], ['sbi-cashback', 'full', 29990, 1499.5, 28490.5, '2027-01-23']);
+  assert.deepEqual(plain(p.rejected.map((r) => r.offer.cardText)), ['SBI Credit Card']);
+  assert.equal(p.picks.later.cardId, 'federal-scapia');
+  assert.equal(p.picks.later.freeDays, 44);
+  assert.equal(p.picks.parts.kind, 'emi');
+  assert.ok(p.ways.some((w) => w.cardId === 'sib-onecard' && w.kind === 'emi'), 'One Card, with a space, is the user’s OneCard');
+  assert.equal(p.wait.couponDies, true);
+});
+
+test('an expired coupon is not counted', () => {
+  const p = P.build(ac(), SAMPLE, CAT, '2027-01-01');
+  assert.equal(p.due, 31990); assert.equal(p.couponExpired, true);
+});
+
+test('a cashback offer on a card is not added to the card’s own reward', () => {
+  const s = { ...SAMPLE, cards: [{ id: 'icici-amazon-pay', networks: ['Visa'] }] };
+  const p = P.build(ac({ coupon: null, offers: [{ kind: 'full', cardText: 'Amazon Pay ICICI Bank Credit Card', save: 1599.5, cashback: true }] }), s, CAT, '2026-12-31');
+  assert.equal(p.ways.length, 1); assert.equal(p.ways[0].off, 0);
+});
+
+test('a big enough bank discount wins, and an EMI without a shown plan is not ranked', () => {
+  const p = P.build(ac({ offers: [{ kind: 'full', cardText: 'ICICI Bank Credit Card', save: 3000, cashback: false }, { kind: 'emi', cardText: 'Federal Scapia Credit Card - EMI', save: 1500 }] }), SAMPLE, CAT, '2026-12-31');
+  assert.equal(p.picks.value.cardId, 'icici-sapphiro'); assert.equal(p.picks.value.pay, 26990);
+  assert.equal(p.unranked.length, 1); assert.equal(p.picks.parts, null);
+});
+
+test('limit already used counts only in the cycle it was entered', () => {
+  const used = { 'sbi-cashback#1': { amount: 2000, on: '2026-12-31' } };
+  assert.notEqual(P.build(ac(), { ...SAMPLE, used }, CAT, '2026-12-31').picks.value.cardId, 'sbi-cashback');
+  const next = P.build(ac({ coupon: null }), { ...SAMPLE, used }, CAT, '2027-01-04');
+  assert.equal(next.picks.value.cardId, 'sbi-cashback'); assert.equal(next.cap.used, null);
+});
+
+test('EMI with interest costs more than the price', () => {
+  const p = P.build(ac({ coupon: null, offers: [emi('ICICI Bank Credit Card', 0, { noCost: false, interestPct: 16, fee: 199 })] }), SAMPLE, CAT, '2026-12-31');
+  const w = p.ways.find((x) => x.kind === 'emi');
+  assert.ok(w.extra > 1400 && w.extra < 2200, String(w.extra));
+});
+
+test('offers worked out for another option are spotted', () => {
+  const rows = R.parseOfferRows(R.toLines('EMI plans\nSave ₹2,250\nSave ₹1,125\nSBI Credit Card\n₹5,978 x 6m | No Cost EMI\nTotal: ₹35,865 | ₹289 processing fee by bank Details\nOneCard\n₹6,165 x 6m | No Cost EMI\nTotal: ₹36,990 | ₹199 processing fee by bank\nSee all EMI plans'));
+  assert.equal(rows.length, 2);
+  assert.deepEqual([rows[0].save, rows[0].monthly, rows[0].months, rows[0].noCost, rows[0].fee, rows[0].total], [1125, 5978, 6, true, 289, 35865]);
+  assert.deepEqual(plain(R.offersFor(rows, 31990)), { state: 'other', price: 36990 });
+  assert.equal(R.offersFor(rows, 36990).state, 'match');
+  const full = R.parseOfferRows(R.toLines('Save ₹1,849.50 as cashback\nAmazon Pay ICICI Bank Credit Card\nDetails\nSave ₹50\nHDFC Credit Card'));
+  assert.equal(R.offersFor(full, 31990, [34490, 36990]).price, 36990);
+});

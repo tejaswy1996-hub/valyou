@@ -251,6 +251,8 @@ const acOffers = [
 
 test('offer card matching: exact product vs bank-wide vs a different product of the same bank', () => {
   const m = (t: string, id: string) => matchOfferToWallet(t, wallet, catalogue).find((x) => x.cardId === id)!;
+  assert.equal(m('One Card', 'sib-onecard').eligible, true); // Amazon and Vijay Sales write it both ways
+  assert.equal(m('OneCard', 'sib-onecard').eligible, true);
   assert.equal(m('Amazon Pay ICICI Bank Credit Card', 'icici-sapphiro').match, 'none');
   assert.equal(m('ICICI Bank Credit Card', 'icici-sapphiro').match, 'bank_wide');
   assert.equal(m('Federal Bank Credit Card', 'federal-scapia').match, 'bank_wide');
