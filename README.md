@@ -14,4 +14,5 @@ Static files, no build step.
 - `index.html` layout and styles; `app.js` the app; `data.js` card art, logos, places, demo wallet.
 - `ve.js` the pick engine (bundled from `valyou-engine` with `npx esbuild src/index.ts --bundle --format=iife --global-name=VE --minify`).
 - `catalogue.json` card reward rules.
+- `extension/` Chrome extension that reads Amazon.in checkouts (private test, see its README).
 - `sw.js` offline cache and Android share target. Bump `V` when files change so phones update.

@@ -1,0 +1,30 @@
+{
+  "manifest_version": 3,
+  "name": "Valyou",
+  "version": "0.5.0",
+  "description": "Reads the Amazon.in page you have open and shows one clear way to pay with your own cards.",
+  "minimum_chrome_version": "116",
+  "permissions": ["storage"],
+  "icons": { "192": "icon-192.png", "512": "icon-512.png" },
+  "action": { "default_title": "Valyou: your cards" },
+  "options_ui": { "page": "options.html", "open_in_tab": true },
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.amazon.in/dp/*",
+        "https://www.amazon.in/*/dp/*",
+        "https://www.amazon.in/gp/product/*",
+        "https://www.amazon.in/checkout/*",
+        "https://www.amazon.in/gp/buy/*"
+      ],
+      "js": ["ve.js", "catalogue.js", "reader.js", "plan.js", "panel.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://tejaswy1996-hub.github.io/valyou/*"],
+      "js": ["bridge.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

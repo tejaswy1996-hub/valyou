@@ -27,7 +27,7 @@ const BANKS: Record<string, string[]> = {
   jk: ['j&k bank', 'jk bank', 'jammu and kashmir'],
   canara: ['canara'],
   standardchartered: ['standard chartered'],
-  onecard: ['onecard'],
+  onecard: ['onecard', 'one card'],
 };
 
 const NETWORK_WORDS: Record<string, string> = {
