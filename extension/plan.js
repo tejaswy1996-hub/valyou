@@ -132,7 +132,10 @@ globalThis.ValyouPlan = (() => {
         if (of.save && !of.cashback) { if (mine.length) for (const a of mine) ways.push(netbank(a, of.save, of)); else missed.push(of); }
         continue;
       }
-      const matches = VE.matchOfferToWallet(of.cardText, wallet, cat).filter((m) => m.match !== 'none');
+      // "HDFC Credit Card & Debit Card" is two offers in one line: ask the engine about each.
+      const both = /credit/i.test(of.cardText) && /debit/i.test(of.cardText);
+      const names = both ? [of.cardText.replace(/debit/gi, 'credit'), of.cardText.replace(/credit/gi, 'debit')] : [of.cardText];
+      const matches = names.flatMap((n) => VE.matchOfferToWallet(n, wallet, cat)).filter((m) => m.match !== 'none');
       const ok = matches.filter((m) => m.eligible);
       if (!ok.length) {
         if (matches.length) rejected.push({ offer: of, cardId: matches[0].cardId, why: matches[0].note });
@@ -144,6 +147,7 @@ globalThis.ValyouPlan = (() => {
         const caution = m.match === 'exact' || !of.save ? null : 'Offer is for the bank’s cards in general. Select your card at payment and check the discount shows';
         // Cashback offers on a card are that card's own reward, which the engine already counts.
         if (of.cashback) continue;
+        if (of.unclear) { unranked.push({ offer: of, cardId: m.cardId, label: payFull(wc, due)?.label || name.get(m.cardId).card_name, unclear: true }); continue; }
         if (of.kind === 'full') {
           const o = payFull(wc, r2(due - of.save));
           if (o && of.save) ways.push({ ...wayFull(wc, o, of.save, caution), offer: of });

@@ -96,3 +96,26 @@ test('netbanking: an account is a way to pay, and its offers never go to that ba
   assert.ok(!p.ways.some((w) => w.cardId === 'icici-sapphiro' && w.off), 'not applied to Sapphiro');
   assert.equal(p.missed.length, 1);
 });
+
+test('every row on the list is counted, whatever its wording', () => {
+  const t = ['PAYMENT OFFERS', 'Full payment', 'Save ₹4,000', 'EMI plans', 'Save ₹2,250', 'Select card at checkout for exact savings',
+    'Save ₹4,000', 'HDFC Bank Credit Cards (Regalia, Infinia) & more', 'Details', 'Save up to ₹1,500', 'BOBCARD', 'Details',
+    'Flat ₹250 off', 'Visa Signature', 'Details', 'Save 10%', 'RBL Bank Credit and Debit Cards', 'Details', 'Save ₹500 extra on orders above ₹60,000', '1 offer',
+    'Save ₹25 as cashback', 'Amazon Pay UPI', 'Details', 'ICICI Bank Credit Card', 'Details', 'See more', 'Products related', 'Save ₹900', 'Some other thing'];
+  const rows = R.parseOfferRows(t);
+  assert.deepEqual(plain(rows.map((r) => [r.cardText, r.save, !!r.unclear])), [
+    ['HDFC Bank Credit Cards (Regalia, Infinia) & more', 4000, false], ['BOBCARD', null, true], ['Visa Signature', 250, false],
+    ['RBL Bank Credit and Debit Cards', null, true], ['Amazon Pay UPI', 25, false], ['ICICI Bank Credit Card', null, false]]);
+  assert.deepEqual(plain(R.offerTabs(t)), { top: { full: 4000, emi: 2250 }, more: true });
+});
+test('an applied coupon inside Amazon’s savings is not counted twice', () => {
+  const rows = [{ cardText: 'ICICI Bank Credit Card', save: 2005 }, { cardText: 'Federal Scapia Credit Card', save: 3499.5 }];
+  assert.deepEqual(plain(R.withoutCoupon(rows, { amount: 2000, applied: true }).map((r) => r.save)), [5, 1499.5]);
+  assert.equal(R.withoutCoupon(rows, { amount: 2000, applied: false })[0].save, 2005);
+  assert.equal(R.withoutCoupon([...rows, { save: 50 }], { amount: 2000, applied: true })[0].save, 2005);
+});
+test('a credit and debit card offer reaches the credit card; an unclear one is flagged, not ranked', () => {
+  const p = P.build(ac({ offers: [{ kind: 'full', cardText: 'ICICI Bank Credit and Debit Cards', save: 3000 }, { kind: 'full', cardText: 'Yes Bank Credit Card', save: null, unclear: 'Save up to ₹5,000' }] }), SAMPLE, CAT, '2026-12-31');
+  assert.equal(p.picks.value.cardId, 'icici-sapphiro');
+  assert.equal(p.unranked.length, 1); assert.equal(p.unranked[0].unclear, true);
+});

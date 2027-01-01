@@ -22,20 +22,45 @@ globalThis.ValyouReader = (() => {
   const TOTAL = new RegExp(`^total:? ?${R}`, 'i');
   const FEE = new RegExp(`${R} processing fee`, 'i');
 
-  /** The rows of Amazon's payment offers list, whichever tab is showing. */
+  // A line that opens an offer, in any wording: "Save ₹50", "Save up to ₹1,500", "Get 10% off". The "extra on orders
+  // above" line belongs to the offer before it.
+  const HEAD = /^(?:extra |flat |instant )?(?:save|get|flat|extra|up to|₹[\d,.]+ off)\b.*(?:₹ ?\d|\d ?%)|^₹[\d,.]+ off\b/i;
+  const NOT_HEAD = /on orders|orders above|minimum/i;
+  const CLEAR = new RegExp(`^(?:extra |flat |instant )?(?:save |get |flat |extra )*${R}(?: (?:off|extra|now|instantly|instant|discount))*( (?:as |in )?cashback)?\\.?$`, 'i');
+  const LABEL = /^(?:details|hide|limited.*|new|popular|recommended|best.*|\d+ offers?|emi plans?|full payment|select card.*|payment offers|see .*|view .*|no[- ]cost emi.*|total.*)$/i;
+  const nameLike = (l) => !!l && l.length <= 70 && /[a-z]{2}/i.test(l) && !/₹/.test(l) && !LABEL.test(l);
+
+  /**
+   * The rows of Amazon's payment offers list, whichever tab is showing. Rows are found by their place in the list, not
+   * by a list of known card names, so an unusual name is still counted. An offer whose saving cannot be read exactly
+   * comes back marked unclear instead of being dropped.
+   */
   function parseOfferRows(lines) {
+    const tab = lines.findLastIndex((l) => /^emi(?: plans?)?(?: save .*)?$/i.test(l));
+    const start = tab >= 0 && lines.slice(Math.max(0, tab - 3), tab).some((l) => /^full payment/i.test(l)) ? tab + (HEAD.test(lines[tab + 1] || '') && !nameLike(lines[tab + 2]) ? 2 : 1) : 0;
     const rows = [];
     let cur = null;
-    const close = () => { if (cur && (cur.save != null || cur.months)) rows.push(cur); cur = null; };
-    lines.forEach((l, i) => {
-      if (NAME.test(l)) {
+    const close = () => { if (cur) rows.push(cur); cur = null; };
+    for (let i = start; i < lines.length; i++) {
+      const l = lines[i];
+      if (/^see (all emi|all plans|more|less)\b/i.test(l)) { close(); if (rows.length) break; continue; }
+      if (l.length <= 48 && HEAD.test(l) && !NOT_HEAD.test(l) && !PLAN.test(l)) {
+        // The card's name follows within two lines. Without one this is a tab heading or an advert.
+        const at = [i + 1, i + 2].find((k) => nameLike(lines[k]) && !HEAD.test(lines[k]));
+        if (at == null || (at === i + 2 && HEAD.test(lines[i + 1] || ''))) continue;
         close();
-        const s = i ? lines[i - 1].match(SAVE) : null;
-        cur = { cardText: l, save: s ? num(s[1]) : null, cashback: !!(s && s[2]), at: i };
-        return;
+        const m = l.match(CLEAR);
+        cur = { cardText: lines[at], save: m ? num(m[1]) : null, cashback: m ? !!m[2] : /cashback/i.test(l), ...(m ? {} : { unclear: l }) };
+        i = at;
+        continue;
       }
-      if (!cur) return;
-      if (i - cur.at > 14 || /^see (all|more|less)\b/i.test(l)) return close();
+      // A row with no saving: its name sits right above "Details" or its monthly plan.
+      if (nameLike(l) && (/^details$/i.test(lines[i + 1] || '') || PLAN.test(lines[i + 1] || '')) && (NAME.test(l) || /\b(card|cards|upi|bank|later|wallet|balance)\b/i.test(l))) {
+        close();
+        cur = { cardText: l, save: null, cashback: false };
+        continue;
+      }
+      if (!cur) continue;
       let m;
       if (!cur.months && (m = l.match(PLAN))) {
         cur.monthly = num(m[1]); cur.months = +m[2];
@@ -47,10 +72,10 @@ globalThis.ValyouReader = (() => {
       }
       if (cur.total == null && (m = l.match(TOTAL))) cur.total = num(m[1]);
       if (cur.fee == null && (m = l.match(FEE))) cur.fee = num(m[1]);
-    });
+    }
     close();
     const emiTab = rows.some((r) => r.months);
-    return rows.map(({ at, ...r }) => ({ ...r, kind: r.months || emiTab || /emi/i.test(r.cardText) ? 'emi' : 'full' }));
+    return rows.map((r) => ({ ...r, kind: r.months || emiTab || /emi/i.test(r.cardText) ? 'emi' : 'full' }));
   }
 
   /**
@@ -59,8 +84,7 @@ globalThis.ValyouReader = (() => {
    */
   function offerTabs(lines) {
     const m = lines.join(' ').match(new RegExp(`full payment(?: save (?:up to )?${R})?(?: as cashback)? emi(?: plans)?(?: save (?:up to )?${R})?`, 'i'));
-    const last = lines.findLastIndex((l) => NAME.test(l));
-    return { top: { full: m && m[1] ? num(m[1]) : null, emi: m && m[2] ? num(m[2]) : null }, more: last >= 0 && lines.slice(last, last + 14).some((l) => /^see more$/i.test(l)) };
+    return { top: { full: m && m[1] ? num(m[1]) : null, emi: m && m[2] ? num(m[2]) : null }, more: lines.some((l) => /^(see|show|view) more( offers)?$/i.test(l)) };
   }
 
   /** The small offer cards on the product page: "No Cost EMI ₹4,873 x 6m / Coupon -₹2,000 / SBI Credit Card -₹750". */
@@ -96,6 +120,29 @@ globalThis.ValyouReader = (() => {
       if (o) return { state: 'other', price: o };
     }
     return { state: 'unknown', price: null };
+  }
+
+  /**
+   * Once a coupon is applied, Amazon adds it into every "Save" figure (a ₹5 card offer shows as ₹2,005). Take it out
+   * again, or it would be counted twice. Only when every saving on the list is at least the coupon.
+   */
+  function withoutCoupon(rows, coupon) {
+    const saves = rows.filter((r) => r.save != null && !r.cashback);
+    if (!coupon || !coupon.applied || saves.length < 2 || saves.some((r) => r.save < coupon.amount - 0.01)) return rows;
+    return rows.map((r) => (r.save != null && !r.cashback ? { ...r, save: Math.round((r.save - coupon.amount) * 100) / 100 } : r));
+  }
+
+  /** Amazon's open payment offers list: the smallest block holding both tabs and the rows. Null when it is not open. */
+  function offersBox(doc) {
+    const mark = [...doc.querySelectorAll('h1,h2,h3,h4,h5,span,div,p')].find((e) => e.children.length < 4 && /^(payment offers|select card at checkout for exact savings)$/i.test((e.textContent || '').trim()) && visible(e));
+    let e = mark, box = null;
+    for (let i = 0; e && e !== doc.body && e !== doc.documentElement && i < 14; i++, e = e.parentElement) {
+      const t = e.innerText || '';
+      if (t.length > 30000) break;
+      if (!box && /full payment/i.test(t) && /details|total:/i.test(t)) { box = e; i = 11; }
+      else if (box && /see (more|less|all)/i.test(t) && !/see (more|less|all)/i.test(box.innerText)) box = e;
+    }
+    return box;
   }
 
   // ---------------------------------------------------------------- price, coupon
@@ -146,6 +193,19 @@ globalThis.ValyouReader = (() => {
   // ---------------------------------------------------------------- pages
   const asinOf = (doc, url) => (url.match(/\/(?:dp|gp\/product)\/([A-Z0-9]{10})/) || [])[1] || doc.querySelector('input#ASIN')?.value || null;
 
+  function offerList(doc, all) {
+    const box = offersBox(doc);
+    // Without the block, only trust the page text if both tabs are in it. A bank's own plan page looks similar.
+    const lines = box ? toLines(box.innerText) : all.some((l) => /^full payment$/i.test(l)) && all.some((l) => /^emi plans?$/i.test(l)) ? all : [];
+    return { offerRows: lines.length ? parseOfferRows(lines) : [], offerTabs: offerTabs(lines) };
+  }
+
+  /** Installation sold as its own tick box on the same page. */
+  function installation(lines) {
+    const m = lines.join(' ').match(new RegExp(`schedule [^₹]{0,80}installation[^₹]{0,80}price:? ${R}`, 'i'));
+    return m ? num(m[1]) : null;
+  }
+
   function readProduct(doc, url) {
     const scope = doc.querySelector('#ppd') || doc.querySelector('#centerCol')?.parentElement;
     const all = toLines(doc.body.innerText);
@@ -166,8 +226,8 @@ globalThis.ValyouReader = (() => {
       otherPrices: [...new Set(swatches)].filter((s) => s !== p.price),
       coupon: readCoupon(product, all, p.price, cards),
       offerCards: cards,
-      offerRows: parseOfferRows(all),
-      offerTabs: offerTabs(all),
+      ...offerList(doc, all),
+      installation: installation(product),
     };
   }
 
@@ -195,8 +255,11 @@ globalThis.ValyouReader = (() => {
       if (s.length < 90 && /coupon|^save ₹|no cost emi|all offers|order total|₹[\d,]+ ?[x×]/i.test(s) && !drop.test(s)) spots.push(`${s} :: ${path(el)}`);
     }
     const lines = isCheckout(url) ? [] : toLines(doc.body.innerText).filter((l) => l.length < 160 && keep.test(l) && !drop.test(l)).slice(0, 220);
-    return JSON.stringify({ valyou: version, page: reading.page, asin: reading.asin || null, reading, lines, spots }, null, 1);
+    // The offers list as Amazon wrote it, so a row that was missed can be seen.
+    const box = isCheckout(url) ? null : offersBox(doc);
+    const offers = box ? toLines(box.innerText).filter((l) => l.length < 160 && !/deliver|hello|@|\d{4,}[ -]?\d{4}/i.test(l)).slice(0, 200) : null;
+    return JSON.stringify({ valyou: version, page: reading.page, asin: reading.asin || null, reading, offers, box: box && path(box), lines, spots }, null, 1);
   }
 
-  return { toLines, parseOfferRows, offerTabs, parseOfferCards, offersFor, read, report, isCheckout, num };
+  return { toLines, parseOfferRows, offerTabs, withoutCoupon, offersBox, parseOfferCards, offersFor, read, report, isCheckout, num };
 })();

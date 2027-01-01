@@ -1,14 +1,14 @@
 // A made-up page laid out like an Amazon.in product page. Figures follow a real AC listing from December 2026.
 // It is not Amazon's HTML, so passing here does not prove the reader works on the live site.
-const SAVES_FULL = [['HDFC Credit Card', 50], ['ICICI Bank Credit Card', 5], ['Amazon Pay ICICI Bank Credit Card', 'AP'], ['SBI Debit Card', 50], ['Indian Bank Credit Card', 3500, 'Save ₹1,000 extra on orders above ₹39,990'], ['Amazon Pay UPI', 'CB5']];
+const SAVES_FULL = [['HDFC Credit Card', 50], ['ICICI Bank Credit Card', 5], ['Amazon Pay ICICI Bank Credit Card', 'AP'], ['SBI Debit Card', 50], ['Indian Bank Credit Card', 3500, 'Save ₹1,000 extra on orders above ₹39,990'], ['Amazon Pay UPI', 'CB5'], ['RBL Bank Credit and Debit Cards', 400], ['BOBCARD', 'UPTO']];
 const SAVES_EMI = [['HDFC Credit Card', 750, 299], ['ICICI Bank Credit Card', 5, 299], ['SBI Credit Card', 1125, 289], ['One Card', 0, 199], ['Amazon Pay Later', 0, null], ['Federal Scapia Credit Card - EMI', 1500, null, 'noplan']];
 const f = (n, d = 0) => n.toLocaleString('en-IN', { minimumFractionDigits: d, maximumFractionDigits: 2 });
 
 export function offersPanel(price, tab, all = true) {
   const rows = tab === 'full'
-    ? SAVES_FULL.slice(0, all ? 99 : 3).map(([n, s, x]) => `<div><div><span class="g">Save ₹${s === 'AP' ? f(price * 0.05, 2) + ' as cashback' : s === 'CB5' ? '5 as cashback' : f(s)}</span></div><div>${n}</div><a>Details</a>${x ? `<div>${x}</div><div>4 offers</div>` : ''}</div>`)
+    ? SAVES_FULL.slice(0, all ? 99 : 3).map(([n, s, x]) => `<div><div><span class="g">${s === 'UPTO' ? 'Save up to ₹1,000' : 'Save ₹'}${s === 'AP' ? f(price * 0.05, 2) + ' as cashback' : s === 'CB5' ? '5 as cashback' : s === 'UPTO' ? '' : f(s)}</span></div><div>${n}</div><a>Details</a>${x ? `<div>${x}</div><div>4 offers</div>` : ''}</div>`)
     : SAVES_EMI.map(([n, s, fee, np]) => `<div>${s ? `<div><span class="g">Save ₹${f(s)}</span></div>` : ''}<div>${n}</div>${np ? '' : `<div class="btn">₹${f(Math.round((price - s) / 6))} x 6m | No Cost EMI</div><div>Total: ₹${f(price - s)}${fee ? ` | ₹${fee} processing fee by bank` : ''} <a>Details</a></div>`}</div>`);
-  return `<button id="x">Close</button><h4>PAYMENT OFFERS</h4><div class="tabs"><div id="t-full">Full payment<br>Save ₹3,500</div><div id="t-emi">EMI plans<br>Save ₹1,500</div></div><div>Select card at checkout for exact savings</div>${rows.join('')}${tab === 'emi' ? '<div>See all EMI plans</div>' : `<div id="more">See ${all ? 'less' : 'more'}</div>`}`;
+  return `<button id="x" aria-label="Close">x</button><h4>PAYMENT OFFERS</h4><div class="tabs"><div id="t-full">Full payment<br>Save ₹3,500</div><div id="t-emi">EMI plans<br>Save ₹1,500</div></div><div>Select card at checkout for exact savings</div>${rows.join('')}${tab === 'emi' ? '<div>See all EMI plans</div>' : `<div id="more">See ${all ? 'less' : 'more'}</div>`}`;
 }
 
 export function productPage({ price = 31990, coupon = 2000, expires = null, emiFirst = true, panelPrice = price } = {}) {
@@ -20,6 +20,7 @@ export function productPage({ price = 31990, coupon = 2000, expires = null, emiF
 <div>-29% <span class="a-price"><span>₹</span><span>${f(price)}</span></span></div><div>M.R.P.: <s>₹45,300</s></div></div>
 <h3>Offers</h3>${coupon ? `<div id="cp"><b>Coupon Discount</b> Save ₹${f(coupon)} now. <a>Details</a> <button id="apply">Apply Coupon</button></div>` : ''}
 ${expires ? `<div>Coupon Expiry Date ${expires}</div>` : ''}
+<div><input type="checkbox"> Schedule Split AC Installation (additional accessories chargeable)<br><a>Details</a><br>Price: ₹1,750.00 (5169)</div>
 ${mini('emi', 'SBI Credit Card', 750)}${mini('emi', 'HDFC Credit Card', 500)}${mini('full', 'HDFC Credit Card', 50)}
 <p><a id="all" href="#">See all offers &amp; discounts</a></p>
 <ul id="variation_size_name"><li>1.5 Ton 3 Star<br>₹31,990.00</li><li>1.5 Ton 5 Star<br>₹36,990.00</li></ul></div>
@@ -27,7 +28,7 @@ ${mini('emi', 'SBI Credit Card', 750)}${mini('emi', 'HDFC Credit Card', 500)}${m
 <h2>Products related to this item</h2><div>Other AC ₹28,490 Save 5% with coupon</div>
 <script>
 const P=${JSON.stringify({ part: offersPanel(panelPrice, 'full', false), full: offersPanel(panelPrice, 'full'), emi: offersPanel(panelPrice, 'emi') })};
-const show=(t)=>{let s=document.querySelector('#sheet')||document.body.appendChild(Object.assign(document.createElement('div'),{id:'sheet'}));s.innerHTML=P[t];s.querySelector('#x').onclick=()=>s.remove();const mo=s.querySelector('#more');if(mo)mo.onclick=()=>show('full');s.querySelector('#t-full').onclick=()=>show('full');s.querySelector('#t-emi').onclick=()=>show('emi')};
+const show=(t)=>{let s=document.querySelector('#sheet')||document.body.appendChild(Object.assign(document.createElement('div'),{id:'sheet'}));s.innerHTML=P[t];s.querySelector('#x').onclick=()=>s.remove();const bk=s.querySelector('.btn');if(bk)bk.onclick=()=>{s.innerHTML='<div>Yes Bank Credit Card</div><div>₹10,301 x 3m | No Cost EMI</div><div>Total: ₹30,903</div>'};const mo=s.querySelector('#more');if(mo)mo.onclick=()=>show('full');s.querySelector('#t-full').onclick=()=>show('full');s.querySelector('#t-emi').onclick=()=>show('emi')};
 document.querySelector('#all').onclick=(e)=>{e.preventDefault();show('part')};
 const a=document.querySelector('#apply');if(a)a.onclick=()=>{document.querySelector('#cp').textContent='Coupon Discount ₹${f(coupon)} coupon applied'};
 </script>`;
